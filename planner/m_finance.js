@@ -823,10 +823,154 @@
   }
 
   // ---------- reports ----------
+  // ---------- section reports: one report per section (fees, a contribution, income, expenses, an account section), as PDF, Excel or CSV ----------
+  const where2 = (a, f) => `${acctName(a)} › ${f}`;
+  /** the list of reports someone can export */
+  F.reportChoices = () => {
+    const g = [];
+    g.push(['Members', [['fees', 'Membership fees'], ['owing', 'Members with outstanding balances']]]);
+    if (CO().length) g.push(['Contributions', [['contrib|*', 'All contributions'], ...CO().slice().sort((a, b) => (a.name || '').localeCompare(b.name || '')).map(c => ['contrib|' + c.id, c.name])]]);
+    g.push(['Income', [['income|*', 'All income (fees, contributions & other)'], ...U.uniq(F.incomeCats().concat(INC().map(i => i.category).filter(Boolean))).map(c => ['income|' + c, c])]]);
+    g.push(['Expenses', [['expense|*', 'All expenses'], ...U.uniq(F.expenseCats().concat(EXP().map(e => e.category).filter(Boolean))).map(c => ['expense|' + c, c])]]);
+    const b = F.balances(); g.push(['Account sections', [['acct|*|*', 'All accounts'], ...F.ACCTS.flatMap(([a, n]) => [['acct|' + a + '|*', n + ' (all sections)'], ...Object.keys(b[a].funds).map(f => ['acct|' + a + '|' + f, where2(a, f)])])]]);
+    return g;
+  };
+  const inR = (d, a, b) => (!a || (d || '') >= a) && (!b || (d || '') <= b);
+  const monthsIn = (a, b) => monthRange((a || '2000-01-01').slice(0, 7), (b || U.today()).slice(0, 7));
+  /** build a report: { title, subtitle, stats:[[label, value]], tables:[{ h, head, body, money:[col idx], total }] } — amounts stay numbers */
+  F.sectionReport = (key, from, to) => {
+    const [kind, x, y] = String(key).split('|'); const per = `${from ? U.fmtD(from) : 'Start'} – ${U.fmtD(to || U.today())}`;
+    const R = { title: '', subtitle: per, stats: [], tables: [] };
+    const intoOf = (kd, r) => { const a = acctOf(r.method); return where2(a, fundOf(kd, r, a)); };
+    if (kind === 'fees' || kind === 'owing') {
+      const mons = monthsIn(from, to).filter(mo => mo <= CUR());
+      const rows = F.members().map(m => {
+        const due = feeMonths(m).filter(mo => mons.includes(mo)); const fee = memberFee(m);
+        const exp = m.finStatus || m.status === 'inactive' ? 0 : due.length * fee;
+        const paid = P().filter(p => p.memberId === m.id && inR(p.date, from, to)).reduce((s, p) => s + (+p.amount || 0), 0);
+        const forPeriod = due.reduce((s, mo) => s + Math.min(fee, paidFor(m.id, mo)), 0);
+        const full = due.filter(mo => paidFor(m.id, mo) >= fee).length;
+        const unpaid = due.filter(mo => paidFor(m.id, mo) < fee).map(mLabel);
+        return { m, fee, due: due.length, full, exp, paid, out: Math.max(0, exp - forPeriod), unpaid };
+      });
+      if (kind === 'owing') {
+        const ow = F.members().map(m => ({ m, out: outstanding(m) })).filter(r => r.out > 0).sort((a, b) => b.out - a.out);
+        R.title = 'Members with outstanding balances'; R.subtitle = 'As at ' + U.fmtD(U.today());
+        R.stats = [['Members owing', ow.length], ['Total outstanding', fmt(ow.reduce((s, r) => s + r.out, 0))]];
+        R.tables.push({ h: 'Outstanding fees and contributions', head: ['Member', 'Member ID', 'Status', 'Months fully paid', 'Outstanding'], body: ow.map(r => [r.m.name, r.m.memberCode || '', status(r.m), paidMonths(r.m), r.out]), money: [4], total: ['Total', '', '', '', ow.reduce((s, r) => s + r.out, 0)] });
+        return R;
+      }
+      const pays = P().filter(p => inR(p.date, from, to)).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+      const te = rows.reduce((s, r) => s + r.exp, 0), tp = pays.reduce((s, p) => s + (+p.amount || 0), 0), to2 = rows.reduce((s, r) => s + r.out, 0);
+      R.title = 'Membership fees report';
+      R.stats = [['Collected in period', fmt(tp)], ['Expected for period', fmt(te)], ['Outstanding for period', fmt(to2)], ['Payments', pays.length]];
+      R.tables.push({ h: 'Per member', head: ['Member', 'Monthly fee', 'Months due', 'Months fully paid', 'Expected', 'Paid in period', 'Outstanding', 'Unpaid months'], body: rows.filter(r => r.due || r.paid).map(r => [r.m.name, r.fee, r.due, r.full, r.exp, r.paid, r.out, r.unpaid.join(', ')]), money: [1, 4, 5, 6], total: ['Total', '', '', '', te, rows.reduce((s, r) => s + r.paid, 0), to2, ''] });
+      R.tables.push({ h: 'Fee payments', head: ['Date', 'Voucher', 'Member', 'For month', 'Into', 'Amount'], body: pays.map(p => [p.date, p.vno || '', mName(p.memberId), mLabel(p.month), intoOf('fee', p), +p.amount || 0]), money: [5], total: ['Total', '', '', '', '', tp] });
+      return R;
+    }
+    if (kind === 'contrib') {
+      const list = x === '*' ? CO() : CO().filter(c => c.id === x);
+      R.title = x === '*' ? 'Contributions report' : 'Contribution report: ' + ((list[0] || {}).name || '');
+      const pays = CP().filter(p => list.some(c => c.id === p.contribId) && inR(p.date, from, to)).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+      const tp = pays.reduce((s, p) => s + (+p.amount || 0), 0);
+      if (x === '*') {
+        R.stats = [['Collected in period', fmt(tp)], ['Categories', list.length], ['Payments', pays.length]];
+        R.tables.push({ h: 'By category', head: ['Contribution', 'Type', 'Target', 'Per member', 'Collected in period', 'Collected all time', 'Outstanding to target'], body: list.map(c => { const inP2 = pays.filter(p => p.contribId === c.id).reduce((s, p) => s + (+p.amount || 0), 0), all = cCollected(c.id); return [c.name, isOngoing(c) ? 'Ongoing' : 'Fundraising goal', +c.target || 0, +c.perMember || 0, inP2, all, c.target ? Math.max(0, c.target - all) : 0]; }), money: [2, 3, 4, 5, 6], total: ['Total', '', list.reduce((s, c) => s + (+c.target || 0), 0), '', tp, list.reduce((s, c) => s + cCollected(c.id), 0), ''] });
+      } else {
+        const c = list[0] || {}; const all = cCollected(c.id);
+        R.stats = [['Collected in period', fmt(tp)], ['Collected all time', fmt(all)], ...(c.target ? [['Target', fmt(c.target)], ['Still needed', fmt(Math.max(0, c.target - all))]] : [])];
+        const mem = c.perMember ? obligated() : F.members().filter(m => CP().some(p => p.contribId === c.id && p.memberId === m.id));
+        const rows = mem.map(m => { const pp = pays.filter(p => p.memberId === m.id).reduce((s, p) => s + (+p.amount || 0), 0), pa = cPaidBy(c.id, m.id); return [m.name, c.perMember ? +c.perMember : '', pp, pa, c.perMember ? Math.max(0, c.perMember - pa) : '']; }).sort((a, b) => b[3] - a[3]);
+        R.tables.push({ h: 'Per member', head: ['Member', 'Expected', 'Paid in period', 'Paid all time', 'Balance'], body: rows, money: [1, 2, 3, 4], total: ['Total', c.perMember ? c.perMember * mem.length : '', tp, rows.reduce((s, r) => s + r[3], 0), c.perMember ? rows.reduce((s, r) => s + (+r[4] || 0), 0) : ''] });
+      }
+      R.tables.push({ h: 'Payments', head: ['Date', 'Voucher', 'Member', ...(x === '*' ? ['Contribution'] : []), 'Into', 'Amount'], body: pays.map(p => [p.date, p.vno || '', mName(p.memberId), ...(x === '*' ? [(St.get('fin_contribs', p.contribId) || {}).name || ''] : []), intoOf('cpay', p), +p.amount || 0]), money: [x === '*' ? 5 : 4], total: ['Total', '', '', ...(x === '*' ? [''] : []), '', tp] });
+      return R;
+    }
+    if (kind === 'income') {
+      const all = x === '*';
+      const rows = [];
+      INC().filter(i => inR(i.date, from, to) && (all || i.category === x)).forEach(i => rows.push([i.date, i.vno || '', i.category, i.description || '', i.receivedFrom || '', intoOf('inc', i), +i.amount || 0]));
+      const feesToo = all || x === 'Membership Fees', cTo = (p) => all || ((St.get('fin_contribs', p.contribId) || {}).name || '') === x;
+      { P().filter(p => feesToo && inR(p.date, from, to)).forEach(p => rows.push([p.date, p.vno || '', 'Membership Fees', 'Fee ' + mLabel(p.month), mName(p.memberId), intoOf('fee', p), +p.amount || 0])); CP().filter(p => cTo(p) && inR(p.date, from, to)).forEach(p => rows.push([p.date, p.vno || '', (St.get('fin_contribs', p.contribId) || {}).name || 'Contribution', 'Contribution', mName(p.memberId), intoOf('cpay', p), +p.amount || 0])); }
+      rows.sort((a, b) => a[0].localeCompare(b[0]));
+      const tot = rows.reduce((s, r) => s + r[6], 0); const byC = {}; rows.forEach(r => byC[r[2]] = (byC[r[2]] || 0) + r[6]);
+      R.title = all ? 'Income report' : 'Income report: ' + x;
+      R.stats = [['Total income', fmt(tot)], ['Entries', rows.length]];
+      if (all) R.tables.push({ h: 'By source', head: ['Source', 'Amount', 'Share'], body: Object.entries(byC).sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, v, tot ? Math.round(v / tot * 100) + '%' : '']), money: [1], total: ['Total', tot, '100%'] });
+      R.tables.push({ h: 'Entries', head: ['Date', 'Voucher', 'Category', 'Description', 'Received from', 'Into', 'Amount'], body: rows, money: [6], total: ['Total', '', '', '', '', '', tot] });
+      return R;
+    }
+    if (kind === 'expense') {
+      const all = x === '*';
+      const es = EXP().filter(e => inR(e.date, from, to) && (all || e.category === x)).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+      const rows = es.map(e => [e.date, e.vno || '', e.category, e.description || '', e.paidTo || '', intoOf('exp', e), [e.eventId && ((St.get('events', e.eventId) || {}).title || ''), e.deptId && L.deptName(e.deptId)].filter(Boolean).join(' · '), +e.amount || 0]);
+      const tot = rows.reduce((s, r) => s + r[7], 0); const byC = {}, byF = {}; rows.forEach(r => { byC[r[2]] = (byC[r[2]] || 0) + r[7]; byF[r[5]] = (byF[r[5]] || 0) + r[7]; });
+      R.title = all ? 'Expenses report' : 'Expenses report: ' + x;
+      R.stats = [['Total spent', fmt(tot)], ['Entries', rows.length]];
+      if (all) R.tables.push({ h: 'By category', head: ['Category', 'Amount', 'Share'], body: Object.entries(byC).sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, v, tot ? Math.round(v / tot * 100) + '%' : '']), money: [1], total: ['Total', tot, '100%'] });
+      R.tables.push({ h: 'Paid from (account › section)', head: ['Paid from', 'Amount'], body: Object.entries(byF).sort((a, b) => b[1] - a[1]), money: [1], total: ['Total', tot] });
+      R.tables.push({ h: 'Entries', head: ['Date', 'Voucher', 'Category', 'Description', 'Paid to', 'Paid from', 'Event / department', 'Amount'], body: rows, money: [7], total: ['Total', '', '', '', '', '', '', tot] });
+      return R;
+    }
+    if (kind === 'acct') {
+      const a = x === '*' ? '' : x, f = y === '*' ? '' : y; const E = F.entries().filter(e => (!a || e.acct === a) && (!f || e.fund === f));
+      const open = E.filter(e => from && (e.date || '') < from).reduce((s, e) => s + e.amt, 0);
+      const inP3 = E.filter(e => inR(e.date, from, to)); let run = open;
+      const rows = inP3.map(e => { run += e.amt; return [e.date, (St.get(e.coll, e.id) || {}).vno || '', where2(e.acct, e.fund), e.cat || e.kind, e.desc, e.amt > 0 ? e.amt : '', e.amt < 0 ? -e.amt : '', run]; });
+      const dr = inP3.reduce((s, e) => s + (e.amt > 0 ? e.amt : 0), 0), cr = inP3.reduce((s, e) => s + (e.amt < 0 ? -e.amt : 0), 0);
+      R.title = 'Account report: ' + (a ? (f ? where2(a, f) : acctName(a)) : 'All accounts');
+      R.stats = [['Opening balance', fmt(open)], ['Money in', fmt(dr)], ['Money out', fmt(cr)], ['Closing balance', fmt(open + dr - cr)]];
+      if (!f) { const b = {}; E.filter(e => !to || (e.date || '') <= to).forEach(e => { const k = where2(e.acct, e.fund); b[k] = (b[k] || 0) + e.amt; }); R.tables.push({ h: 'Balance of each section at ' + U.fmtD(to || U.today()), head: ['Account › section', 'Balance'], body: Object.entries(b).sort((p, q) => p[0].localeCompare(q[0])), money: [1], total: ['Total', Object.values(b).reduce((s, v) => s + v, 0)] }); }
+      R.tables.push({ h: 'Transactions', head: ['Date', 'Voucher', ...(f ? [] : ['Account › section']), 'Category', 'Details', 'Money in (Dr)', 'Money out (Cr)', 'Balance'], body: rows.map(r => f ? [r[0], r[1], r[3], r[4], r[5], r[6], r[7]] : r), money: f ? [4, 5, 6] : [5, 6, 7], total: f ? ['Total', '', '', '', dr, cr, open + dr - cr] : ['Total', '', '', '', '', dr, cr, open + dr - cr] });
+      return R;
+    }
+    throw new Error('Choose a report.');
+  };
+  const cell = (v, i, t) => t.money && t.money.includes(i) && typeof v === 'number' ? fmt(v) : (/^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? U.fmtD(v) : String(v == null ? '' : v));
+  /** export a section report */
+  async function exportSection(key, from, to, kind) {
+    const R = F.sectionReport(key, from, to); const base = `AAC_${R.title.replace(/[^A-Za-z0-9]+/g, '_').replace(/_+$/, '')}_${from || 'start'}_to_${to || U.today()}`;
+    if (kind === 'csv') {
+      const rows = [[R.title], [R.subtitle], ...R.stats.map(s => [s[0], s[1]])];
+      R.tables.forEach(t => { rows.push([], [t.h], t.head, ...t.body); if (t.total) rows.push(t.total); });
+      return UI.csvDownload(base + '.csv', rows[0], rows.slice(1));
+    }
+    if (kind === 'xlsx') {
+      if (typeof XLSX === 'undefined') throw new Error('The Excel library did not load. Check your connection and reload.');
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([[R.title], [R.subtitle], [], ...R.stats.map(s => [s[0], s[1]])]), 'Summary');
+      const used = new Set(['Summary']);
+      R.tables.forEach(t => { let n = t.h.replace(/[\\\/\?\*\[\]:]/g, ' ').slice(0, 31); while (used.has(n)) n = n.slice(0, 28) + used.size; used.add(n); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([t.head, ...t.body, ...(t.total ? [t.total] : [])]), n); });
+      const ok = await UI.download(base + '.xlsx', new Blob([XLSX.write(wb, { bookType: 'xlsx', type: 'array' })])); if (ok) UI.toast('Excel file ready'); return;
+    }
+    const wide = R.tables.some(t => t.head.length > 6);
+    const M = { title: R.title.replace(/›/g, '>'), subtitle: R.subtitle.replace(/–/g, '-'), filename: base + '.pdf', landscape: wide, cover: false, range: [from, to], blocks: [] };
+    const PAL = ['#C9922E', '#14a89b', '#6c6cf0', '#e0566b'];
+    M.blocks.push({ stats: R.stats.slice(0, 5).map((s, i) => [s[0], String(s[1]), PAL[i % 4]]) });
+    const pc = (v, i, t) => cell(v, i, t).replace(/›/g, '>').replace(/–/g, '-');
+    R.tables.forEach(t => M.blocks.push({ h: t.h.replace(/›/g, '>') }, { table: { head: t.head.map(h => h.replace(/›/g, '>')), body: t.body.map(r => r.map((v, i) => pc(v, i, t))).concat(t.total ? [t.total.map((v, i) => pc(v, i, t))] : []) }, empty: 'Nothing in this period.' }));
+    M.blocks.push({ p: 'Amounts in ' + (St.cfg().currency || 'TZS') + '. Generated ' + U.fmtD(U.today()) + ' by the AAC Finance Manager.' });
+    const doc = await A.PDF.render(M, St.cfg());
+    const ok = await UI.download(M.filename, new Blob([doc.output('arraybuffer')], { type: 'application/pdf' })); if (ok) UI.toast('PDF ready');
+  }
+  function sectionExportCard() {
+    const st = A.state.fin; const k = st.srKey || 'fees';
+    return `<div class="card sr-card"><h3>Export a section report</h3><p class="small muted">Pick a section, such as membership fees, one contribution (e.g. Sadaka), an income or expense category, or an account section (e.g. Cash › Fees), then the period.</p>
+      <div class="filters"><label class="grow">Report<select id="srKey">${F.reportChoices().map(([g, l]) => `<optgroup label="${esc(g)}">${l.map(([v, n]) => `<option value="${esc(v)}" ${v === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</optgroup>`).join('')}</select></label>
+        <label>From<input type="date" id="srFrom" value="${esc(st.srFrom != null ? st.srFrom : U.today().slice(0, 4) + '-01-01')}"></label><label>To<input type="date" id="srTo" value="${esc(st.srTo || U.today())}"></label></div>
+      <div class="row"><button class="btn pri" id="srPdf">PDF</button><button class="btn" id="srXls">Excel</button><button class="btn" id="srCsv">CSV</button><button class="btn ghost" id="srPrev">Preview</button></div><div id="srOut" style="margin-top:10px"></div></div>`;
+  }
+  function bindSectionExport(el) {
+    const st = A.state.fin; const g = () => { st.srKey = el.querySelector('#srKey').value; st.srFrom = el.querySelector('#srFrom').value; st.srTo = el.querySelector('#srTo').value; return [st.srKey, st.srFrom, st.srTo]; };
+    const go = (kind) => async (e) => { const b = e.currentTarget; b.disabled = true; try { const [k, f, t] = g(); await exportSection(k, f, t, kind); } catch (x) { UI.fail(x); } finally { b.disabled = false; } };
+    el.querySelector('#srPdf').onclick = go('pdf'); el.querySelector('#srXls').onclick = go('xlsx'); el.querySelector('#srCsv').onclick = go('csv');
+    el.querySelector('#srPrev').onclick = () => { try { const [k, f, t] = g(); const R = F.sectionReport(k, f, t); el.querySelector('#srOut').innerHTML = `<div class="sr-prev"><b>${esc(R.title)}</b> <span class="small muted">${esc(R.subtitle)}</span><div class="row" style="margin:8px 0">${R.stats.map(s => `<span class="pill gold">${esc(s[0])}: ${esc(String(s[1]))}</span>`).join('')}</div>${R.tables.map(t => `<h4 style="margin:10px 0 4px">${esc(t.h)}</h4>` + UI.table(t.head.map((h, i) => ({ label: h, n: t.money && t.money.includes(i) ? 1 : 0, f: r => esc(cell(r[i], i, t)) })), t.body.concat(t.total ? [t.total] : []).map((r, i) => Object.assign(r.slice(), { id: 'r' + i })), { empty: 'Nothing in this period.' })).join('')}</div>`; } catch (x) { UI.fail(x); } };
+  }
+
   function reports(el) {
     const t = totals(), cur = CUR(), inc = monthIncome(cur), exp = monthExpense(cur); const bi = F.byIncome(), be = F.byExpense();
     const obl = obligated(); const fe = obl.reduce((s, m) => s + memberFee(m), 0), fc = P().filter(p => p.month === cur).reduce((s, p) => s + (+p.amount || 0), 0);
-    el.innerHTML = `<div class="row" style="margin-bottom:12px"><button class="btn pri" id="rPdf">Finance report PDF</button><button class="btn" id="rXls">Export Excel</button></div>
+    el.innerHTML = sectionExportCard() + `<div class="row" style="margin:14px 0 12px"><button class="btn pri" id="rPdf">Full finance report PDF</button><button class="btn" id="rXls">Export everything to Excel</button></div>
       <div class="grid g2">
         <div class="card"><h3>Financial position (all time)</h3><dl class="kv"><dt>Cash</dt><dd>${fmt(t.cash)}</dd><dt>Bank</dt><dd>${fmt(t.bankOnly)}</dd><dt>Mobile money</dt><dd>${fmt(t.mobile)}</dd><dt><b>Total</b></dt><dd><b>${fmt(t.total)}</b></dd></dl></div>
         <div class="card"><h3>${mLabel(cur)}</h3><dl class="kv"><dt>Income</dt><dd style="color:var(--ok)">+${fmt(inc)}</dd><dt>Expenses</dt><dd style="color:var(--bad)">−${fmt(exp)}</dd><dt><b>Net</b></dt><dd><b>${fmt(inc - exp)}</b></dd><dt>Fees expected / collected</dt><dd>${fmt(fe)} / ${fmt(fc)}</dd></dl></div>
@@ -839,6 +983,7 @@
     const sm = el.querySelector('#stM'); if (sm) { sm.onchange = st; st(); }
     el.querySelector('#rPdf').onclick = () => { A.state.pdf = { type: 'finance', period: { kind: 'year', year: +cur.slice(0, 4) } }; A.go('pdf'); };
     el.querySelector('#rXls').onclick = () => exportExcel().catch(UI.fail);
+    bindSectionExport(el);
   }
   async function exportExcel() {
     if (typeof XLSX === 'undefined') throw new Error('The Excel library did not load. Check your connection and reload.');
