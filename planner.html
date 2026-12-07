@@ -610,6 +610,15 @@ html{overflow-x:hidden}
 .jl-t{padding-top:8px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
 .jl select,.jl input{min-width:0;width:100%}
 @media (max-width:640px){.jl{grid-template-columns:1fr 1fr 36px}.jl select{grid-column:1/-1}.jl-h{display:none}.jl-t{grid-template-columns:1fr 1fr}.bk-total{gap:12px}}
+
+/* AAC Finance: contribution detail */
+.c-card{cursor:pointer;transition:border-color .2s,transform .15s}.c-card:hover{border-color:var(--royal)}.c-card:active{transform:scale(.99)}
+.c-chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.cm-list{max-height:50vh;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:4px 8px}
+.cm-row{display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px solid var(--line);cursor:pointer}.cm-row:last-child{border-bottom:0}
+.cm-row span{flex:1;min-width:0}
+.c-total{grid-template-columns:1fr auto auto auto}
+@media (max-width:640px){.c-stats{grid-template-columns:1fr 1fr!important;gap:8px}.c-stats .stat{padding:10px 12px}.c-stats .stat .v{font-size:1.05rem}.c-total{grid-template-columns:1fr 1fr 1fr;gap:6px;font-size:.85rem}.c-total span{grid-column:1/-1}}
 </style>
 </head>
 <body>
@@ -644,33 +653,33 @@ document.addEventListener('touchmove',function(e){if(e.touches&&e.touches.length
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="planner/bridge.js?v=30"></script>
-<script src="planner/seed.js?v=30"></script>
+<script src="planner/bridge.js?v=31"></script>
+<script src="planner/seed.js?v=31"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="planner/core.js?v=30"></script>
-<script src="planner/logic.js?v=30"></script>
-<script src="planner/ui.js?v=30"></script>
-<script src="planner/charts.js?v=30"></script>
-<script src="planner/m_dash.js?v=30"></script>
-<script src="planner/m_plan.js?v=30"></script>
-<script src="planner/m_events.js?v=30"></script>
-<script src="planner/m_cal.js?v=30"></script>
-<script src="planner/m_practice.js?v=30"></script>
-<script src="planner/m_schedule.js?v=30"></script>
-<script src="planner/m_songs.js?v=30"></script>
-<script src="planner/m_tasks.js?v=30"></script>
-<script src="planner/m_people.js?v=30"></script>
-<script src="planner/m_travel.js?v=30"></script>
-<script src="planner/m_seating.js?v=30"></script>
-<script src="planner/m_dept.js?v=30"></script>
-<script src="planner/m_finance.js?v=30"></script>
-<script src="planner/ai.js?v=30"></script>
-<script src="planner/pdf.js?v=30"></script>
-<script src="planner/m_reports.js?v=30"></script>
-<script src="planner/m_admin.js?v=30"></script>
-<script src="planner/boot.js?v=30"></script>
-<script src="js/pull-refresh.js?v=30"></script>
+<script src="planner/core.js?v=31"></script>
+<script src="planner/logic.js?v=31"></script>
+<script src="planner/ui.js?v=31"></script>
+<script src="planner/charts.js?v=31"></script>
+<script src="planner/m_dash.js?v=31"></script>
+<script src="planner/m_plan.js?v=31"></script>
+<script src="planner/m_events.js?v=31"></script>
+<script src="planner/m_cal.js?v=31"></script>
+<script src="planner/m_practice.js?v=31"></script>
+<script src="planner/m_schedule.js?v=31"></script>
+<script src="planner/m_songs.js?v=31"></script>
+<script src="planner/m_tasks.js?v=31"></script>
+<script src="planner/m_people.js?v=31"></script>
+<script src="planner/m_travel.js?v=31"></script>
+<script src="planner/m_seating.js?v=31"></script>
+<script src="planner/m_dept.js?v=31"></script>
+<script src="planner/m_finance.js?v=31"></script>
+<script src="planner/ai.js?v=31"></script>
+<script src="planner/pdf.js?v=31"></script>
+<script src="planner/m_reports.js?v=31"></script>
+<script src="planner/m_admin.js?v=31"></script>
+<script src="planner/boot.js?v=31"></script>
+<script src="js/pull-refresh.js?v=31"></script>
 </body>
 </html>
