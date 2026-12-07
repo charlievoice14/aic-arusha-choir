@@ -110,7 +110,12 @@
   const feeMonths = (m) => monthRange(joinMonth(m) < F.set().feesFrom ? CUR() : joinMonth(m), CUR());
   const cCollected = (cid) => CP().filter(p => p.contribId === cid).reduce((s, p) => s + (+p.amount || 0), 0);
   const cPaidBy = (cid, mid) => CP().filter(p => p.contribId === cid && p.memberId === mid).reduce((s, p) => s + (+p.amount || 0), 0);
-  const outstanding = (m) => { let o = 0; feeMonths(m).forEach(mo => { const e = memberFee(m), p = paidFor(m.id, mo); if (p < e) o += e - p; }); CO().forEach(c => { if (c.perMember) { const p = cPaidBy(c.id, m.id); if (p < c.perMember) o += c.perMember - p; } }); return o; };
+  /** how much a member is expected to give to a contribution: their own amount if set, else the per-member amount (only for the chosen members, if any were chosen) */
+  const cExpected = F.cExpected = (c, mid) => { const o = c.expected && c.expected[mid]; if (o != null && o !== '') return +o || 0; if (c.participants && c.participants.length && !c.participants.includes(mid)) return 0; return +c.perMember || 0; };
+  /** everyone who belongs on a contribution's list: chosen members, members with an amount, everyone (when there is a per-member amount) and anyone who has paid */
+  const cMembers = F.cMembers = (c) => { const ids = new Set(); if (c.participants && c.participants.length) c.participants.forEach(i => ids.add(i)); else if (c.perMember) obligated().forEach(m => ids.add(m.id)); Object.keys(c.expected || {}).forEach(i => { if (+c.expected[i] > 0) ids.add(i); }); CP().filter(p => p.contribId === c.id).forEach(p => ids.add(p.memberId)); return [...ids].map(i => St.get('members', i)).filter(Boolean).sort(U.by('name')); };
+  const cStatus = (c, mid) => { const e = cExpected(c, mid), p = cPaidBy(c.id, mid); if (!e) return p > 0 ? 'Contributed' : 'No amount set'; if (p <= 0) return 'Unpaid'; if (p < e) return 'Partial'; if (p > e) return 'Overpaid'; return 'Paid'; };
+  const outstanding = (m) => { let o = 0; feeMonths(m).forEach(mo => { const e = memberFee(m), p = paidFor(m.id, mo); if (p < e) o += e - p; }); CO().forEach(c => { const e = cExpected(c, m.id); if (e) { const p = cPaidBy(c.id, m.id); if (p < e) o += e - p; } }); return o; };
   const openings = () => { let cash = 0, bank = 0, mobile = 0; OP().forEach(o => { const a = acctOfOpening(o.type); if (a === 'Cash') cash += +o.amount || 0; else if (a === 'Mobile') mobile += +o.amount || 0; else bank += +o.amount || 0; }); return { cash, bank, mobile, total: cash + bank + mobile }; };
   const totals = () => { const b = F.balances(); const cash = b.Cash.total, bank = b.Bank.total, mobile = b.Mobile.total; return { cash, bank: bank + mobile, bankOnly: bank, mobile, total: cash + bank + mobile }; };
   const inMonth = (d, m) => d && d.startsWith(m);
@@ -148,8 +153,8 @@
   F.summary = () => ({ totals: totals(), cur: CUR(), inc: monthIncome(CUR()), exp: monthExpense(CUR()), months: last6(CUR()).map(m => [m, monthIncome(m), monthExpense(m)]), feeExpected: obligated().reduce((s, m) => s + memberFee(m), 0), feeCollected: P().filter(p => p.month === CUR()).reduce((s, p) => s + (+p.amount || 0), 0), contribs: CO().map(c => [c, cCollected(c.id)]), members: F.members().map(m => ({ m, status: status(m), months: paidMonths(m), out: outstanding(m) })) });
   F.eventMoney = (eid) => ({ income: INC().filter(i => i.eventId === eid).reduce((s, i) => s + (+i.amount || 0), 0), expense: EXP().filter(e => e.eventId === eid).reduce((s, e) => s + (+e.amount || 0), 0) });
 
-  const methodPill = (m) => `<span class="pill ${bucket(m) === 'Cash' ? 'ok' : 'info'}">${bucket(m)}${m && m !== bucket(m) ? ' · ' + esc(m) : ''}</span>`;
-  const statusPill = (s) => `<span class="pill ${({ Paid: 'ok', Active: 'ok', Partial: 'warn', Pending: 'warn', Overpaid: 'info', Unpaid: 'bad' })[s] || ''}">${esc(s)}</span>`;
+  const methodPill = (m) => { const a = acctOf(m), n = a === 'Mobile' ? 'Mobile' : a; return `<span class="pill ${a === 'Cash' ? 'ok' : 'info'}">${n}${m && m !== n && m !== a ? ' · ' + esc(m) : ''}</span>`; };
+  const statusPill = (s) => `<span class="pill ${({ Paid: 'ok', Active: 'ok', Contributed: 'ok', Partial: 'warn', Pending: 'warn', Overpaid: 'info', Unpaid: 'bad' })[s] || ''}">${esc(s)}</span>`;
   const methodField = { k: 'method', label: 'Payment type (Cash / Bank / mobile money)', type: 'select', options: F.METHODS, blank: false };
   const guard = () => { if (F.locked()) throw new Error('Unlock the AAC Finance Manager with the finance password first.'); if (!F.canEdit()) throw new Error('Only the Finance & Fundraising team can record finance entries.'); };
 
@@ -302,7 +307,7 @@
             ${can ? `<div class="eact"><button class="btn sm" data-ed="${x.k}:${x.id}">Edit</button><button class="btn sm danger" data-rm="${x.k}:${x.id}" aria-label="Delete">🗑</button></div>` : ''}
           </div>`).join('')}</div>` : '<div class="empty">No payments recorded for this member yet.</div>') : ''}
         ${view === 'months' ? UI.table([{ label: 'Month', f: mo => mLabel(mo) }, { label: 'Expected', n: 1, f: mo => fmt(memberFee(m)) }, { label: 'Paid', n: 1, f: mo => fmt(paidFor(m.id, mo)) }, { label: 'Balance', n: 1, f: mo => fmt(Math.max(0, memberFee(m) - paidFor(m.id, mo))) }, { label: 'Status', f: mo => statusPill(monthStatus(m, mo)) }, { label: '', f: mo => can ? (paidFor(m.id, mo) > 0 ? `<button class="btn sm" data-em="${mo}">Edit / delete</button>` : '') + (paidFor(m.id, mo) < memberFee(m) ? ` <button class="btn sm pri" data-rp="${mo}">Record</button>` : '') : '' }], months.slice().reverse(), { empty: 'No months yet.' }) : ''}
-        ${view === 'con' ? `${can ? '<div class="row" style="margin-bottom:8px"><button class="btn sm pri" id="mdCon">+ Record contribution</button><span class="small muted">Categories are managed in the Categories tab.</span></div>' : ''}` + UI.table([{ label: 'Category', f: c => `<b>${esc(c.name)}</b>${c.status === 'Closed' ? ' <span class="pill">closed</span>' : ''}<div class="small muted">${isOngoing(c) ? 'Ongoing' : 'Fundraising goal'}</div>` }, { label: 'Expected', n: 1, f: c => c.perMember ? fmt(c.perMember) : '—' }, { label: 'Paid', n: 1, f: c => fmt(cPaidBy(c.id, m.id)) }, { label: 'Times', n: 1, f: c => CP().filter(p => p.contribId === c.id && p.memberId === m.id).length }, { label: 'Last paid', f: c => { const l = CP().filter(p => p.contribId === c.id && p.memberId === m.id).sort(U.by('date', -1))[0]; return l ? U.fmtD(l.date) : '—'; } }, { label: 'Balance', n: 1, f: c => c.perMember ? fmt(Math.max(0, c.perMember - cPaidBy(c.id, m.id))) : '—' }, { label: '', f: c => can && c.status !== 'Closed' ? `<button class="btn sm pri" data-cp="${c.id}">Record</button>` : '' }], CO().filter(c => c.status !== 'Closed' || cPaidBy(c.id, m.id) > 0).sort((a, b) => (isOngoing(b) - isOngoing(a)) || (a.name || '').localeCompare(b.name || '')), { empty: 'No contribution categories yet. Add them in the Categories tab.' }) : ''}`;
+        ${view === 'con' ? `${can ? '<div class="row" style="margin-bottom:8px"><button class="btn sm pri" id="mdCon">+ Record contribution</button><span class="small muted">Categories are managed in the Categories tab.</span></div>' : ''}` + UI.table([{ label: 'Category', f: c => `<b>${esc(c.name)}</b>${c.status === 'Closed' ? ' <span class="pill">closed</span>' : ''}<div class="small muted">${isOngoing(c) ? 'Ongoing' : 'Fundraising goal'}</div>` }, { label: 'Expected', n: 1, f: c => cExpected(c, m.id) ? fmt(cExpected(c, m.id)) : '—' }, { label: 'Paid', n: 1, f: c => fmt(cPaidBy(c.id, m.id)) }, { label: 'Times', n: 1, f: c => CP().filter(p => p.contribId === c.id && p.memberId === m.id).length }, { label: 'Last paid', f: c => { const l = CP().filter(p => p.contribId === c.id && p.memberId === m.id).sort(U.by('date', -1))[0]; return l ? U.fmtD(l.date) : '—'; } }, { label: 'Balance', n: 1, f: c => cExpected(c, m.id) ? fmt(Math.max(0, cExpected(c, m.id) - cPaidBy(c.id, m.id))) : '—' }, { label: '', f: c => can && c.status !== 'Closed' ? `<button class="btn sm pri" data-cp="${c.id}">Record</button>` : '' }], CO().filter(c => c.status !== 'Closed' || cPaidBy(c.id, m.id) > 0).sort((a, b) => (isOngoing(b) - isOngoing(a)) || (a.name || '').localeCompare(b.name || '')), { empty: 'No contribution categories yet. Add them in the Categories tab.' }) : ''}`;
       body.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => { view = b.dataset.mv; paint(); });
       body.querySelectorAll('[data-pk]').forEach(c => c.onchange = () => { c.checked ? picked.add(c.dataset.pk) : picked.delete(c.dataset.pk); paint(); });
       const all = body.querySelector('#mdAll'); if (all) all.onchange = () => { if (all.checked) es.forEach(x => picked.add(x.k + ':' + x.id)); else picked.clear(); paint(); };
@@ -436,17 +441,71 @@
   }
 
   // ---------- contributions / fundraising ----------
-  function contribs(el) {
+  function contribs(el, st) {
     const can = F.canEdit();
-    el.innerHTML = `<div class="row" style="margin-bottom:12px">${can ? '<button class="btn pri" id="cNew">New fundraising goal</button><button class="btn" id="cNewO">New contribution category</button>' : ''}</div>` + (CO().length ? `<div class="grid g2">${CO().map(c => { const col = cCollected(c.id); const pct = c.target ? Math.min(100, Math.round(col / c.target * 100)) : 0; const payers = U.uniq(CP().filter(p => p.contribId === c.id).map(p => p.memberId)).length; return `<div class="card"><div class="row between"><h3 style="margin:0">${esc(c.name)}</h3><span class="pill ${c.status === 'Closed' ? '' : 'ok'}">${esc(c.status === 'Closed' ? 'Closed' : isOngoing(c) ? 'Ongoing' : 'Active')}</span></div><p class="small muted">${esc(c.description || '')}${c.eventId ? ' · for ' + esc((St.get('events', c.eventId) || {}).title || '') : ''}</p>
-      ${c.target ? `<div class="row between small"><b>${fmt(col)}</b><span>${pct}% of ${fmt(c.target)}</span></div>${UI.bar(pct, 'gold')}` : `<div class="row between small"><b>${fmt(col)}</b><span class="muted">${isOngoing(c) ? 'Ongoing contribution' : 'collected'}</span></div>`}
-      <dl class="kv" style="margin-top:10px"><dt>Per member</dt><dd>${c.perMember ? fmt(c.perMember) : 'Flexible'}</dd><dt>Deadline</dt><dd>${U.fmtD(c.deadline)}</dd><dt>Contributed</dt><dd>${payers} of ${obligated().length} members</dd><dt>Responsible</dt><dd>${esc(c.responsible || '—')}</dd></dl>
-      <div class="row" style="margin-top:10px"><button class="btn sm" data-cd="${c.id}">Payments</button>${can ? `<button class="btn sm pri" data-cp="${c.id}">Record payment</button><button class="btn sm" data-ce="${c.id}">Edit</button>` : ''}</div></div>`; }).join('')}</div>` : '<div class="empty">No contributions yet. Create one to track a fundraising goal.</div>');
+    if (st && st.cView) { const c = St.get('fin_contribs', st.cView); if (c) return contribPage(el, c, st); st.cView = ''; }
+    el.innerHTML = `<div class="row" style="margin-bottom:12px">${can ? '<button class="btn pri" id="cNew">New fundraising goal</button><button class="btn" id="cNewO">New contribution category</button>' : ''}<span class="small muted">Tap a contribution to see who paid how much and who still owes.</span></div>` + (CO().length ? `<div class="grid g2">${CO().map(c => { const col = cCollected(c.id); const mem = cMembers(c); const ex = mem.reduce((t, m) => t + cExpected(c, m.id), 0); const out = mem.reduce((t, m) => t + Math.max(0, cExpected(c, m.id) - cPaidBy(c.id, m.id)), 0); const goal = c.target || ex; const pct = goal ? Math.min(100, Math.round(col / goal * 100)) : 0; const payers = mem.filter(m => cPaidBy(c.id, m.id) > 0).length; const full = mem.filter(m => cExpected(c, m.id) && cPaidBy(c.id, m.id) >= cExpected(c, m.id)).length; return `<div class="card c-card" data-cd="${c.id}" role="button" tabindex="0"><div class="row between"><h3 style="margin:0">${esc(c.name)}</h3><span class="pill ${c.status === 'Closed' ? '' : 'ok'}">${esc(c.status === 'Closed' ? 'Closed' : isOngoing(c) ? 'Ongoing' : 'Active')}</span></div>${c.description ? `<p class="small muted" style="margin:4px 0 8px">${esc(c.description)}</p>` : ''}
+      ${goal ? `<div class="row between small"><b>${fmt(col)}</b><span>${pct}% of ${fmt(goal)}${c.target ? '' : ' expected'}</span></div>${UI.bar(pct, 'gold')}` : `<div class="row between small"><b>${fmt(col)}</b><span class="muted">${isOngoing(c) ? 'Ongoing contribution' : 'collected'}</span></div>`}
+      <dl class="kv" style="margin-top:10px">${ex ? `<dt>Expected</dt><dd>${fmt(ex)}</dd><dt>Outstanding</dt><dd style="color:${out ? 'var(--bad)' : 'var(--ok)'}">${fmt(out)}</dd><dt>Fully paid</dt><dd>${full} of ${mem.filter(m => cExpected(c, m.id)).length} members</dd>` : `<dt>Per member</dt><dd>Flexible</dd><dt>Contributed</dt><dd>${payers} member${payers === 1 ? '' : 's'}</dd>`}<dt>Deadline</dt><dd>${U.fmtD(c.deadline)}</dd></dl>
+      <div class="row" style="margin-top:10px"><button class="btn sm" data-cd="${c.id}">Details: who paid & who owes</button>${can ? `<button class="btn sm pri" data-cp="${c.id}">Record payment</button>` : ''}</div></div>`; }).join('')}</div>` : '<div class="empty">No contributions yet. Create one to track a fundraising goal.</div>');
     const nb = el.querySelector('#cNew'); if (nb) nb.onclick = () => contribEdit(null, 'goal');
     const no = el.querySelector('#cNewO'); if (no) no.onclick = () => contribEdit(null, 'ongoing');
-    el.querySelectorAll('[data-ce]').forEach(b => b.onclick = () => contribEdit(St.get('fin_contribs', b.dataset.ce)));
-    el.querySelectorAll('[data-cp]').forEach(b => b.onclick = () => contribPay(St.get('fin_contribs', b.dataset.cp)));
-    el.querySelectorAll('[data-cd]').forEach(b => b.onclick = () => contribDetail(St.get('fin_contribs', b.dataset.cd)));
+    el.querySelectorAll('[data-cp]').forEach(b => b.onclick = (e) => { e.stopPropagation(); contribPay(St.get('fin_contribs', b.dataset.cp)); });
+    el.querySelectorAll('[data-cd]').forEach(b => { const go = (e) => { if (e.target.closest('[data-cp]')) return; e.stopPropagation(); A.state.fin.cView = b.dataset.cd; A.state.fin.cFilter = 'all'; A.state.fin.cQ = ''; A.render(); window.scrollTo(0, 0); }; b.onclick = go; if (b.classList.contains('c-card')) b.onkeydown = (e) => { if (e.key === 'Enter') go(e); }; });
+  }
+  /** one contribution in full: every member's expected amount, what they paid, balance and status, plus every payment */
+  function contribPage(el, c, st) {
+    const can = F.canEdit(); const mem = cMembers(c); const pays = CP().filter(p => p.contribId === c.id).sort((a, b) => (b.date || '').localeCompare(a.date || '') || vnum(b.vno) - vnum(a.vno));
+    const rows = mem.map(m => { const e = cExpected(c, m.id), p = cPaidBy(c.id, m.id), mp = pays.filter(x => x.memberId === m.id); return { id: m.id, m, e, p, bal: e ? Math.max(0, e - p) : 0, st: cStatus(c, m.id), n: mp.length, last: mp[0] ? mp[0].date : '' }; });
+    const col = cCollected(c.id), ex = rows.reduce((t, r) => t + r.e, 0), out = rows.reduce((t, r) => t + r.bal, 0);
+    const cnt = (k) => rows.filter(r => r.st === k).length;
+    const f = st.cFilter || 'all', q = (st.cQ || '').toLowerCase();
+    const shown = rows.filter(r => (f === 'all' || (f === 'owing' ? r.bal > 0 : r.st === f)) && (!q || r.m.name.toLowerCase().includes(q))).sort((a, b) => b.bal - a.bal || a.m.name.localeCompare(b.m.name));
+    const goal = c.target || ex; const pct = goal ? Math.min(100, Math.round(col / goal * 100)) : 0;
+    el.innerHTML = `<div class="row" style="margin-bottom:10px"><button class="btn sm ghost" id="cBack">← All contributions</button></div>
+      <div class="card"><div class="row between"><div><h2 style="margin:0">${esc(c.name)}</h2><div class="small muted">${isOngoing(c) ? 'Ongoing contribution' : 'Fundraising goal'}${c.deadline ? ' · deadline ' + U.fmtD(c.deadline) : ''}${c.responsible ? ' · responsible: ' + esc(c.responsible) : ''}</div>${c.description ? `<p class="small" style="margin:6px 0 0">${esc(c.description)}</p>` : ''}</div><span class="pill ${c.status === 'Closed' ? '' : 'ok'}">${c.status === 'Closed' ? 'Closed' : 'Open'}</span></div>
+        <div class="stats c-stats" style="margin-top:12px">${UI.stat(fmt(col), 'Collected', { tone: 'ok' })}${ex ? UI.stat(fmt(ex), 'Expected') : ''}${ex ? UI.stat(fmt(out), 'Outstanding', { tone: out ? 'bad' : '' }) : ''}${c.target ? UI.stat(fmt(c.target), 'Target', { f: pct + '% reached' }) : ''}${UI.stat(String(rows.filter(r => r.p > 0).length), 'Members who paid', { f: ex ? `${cnt('Paid') + cnt('Overpaid')} fully · ${cnt('Partial')} partly · ${cnt('Unpaid')} not yet` : '' })}</div>
+        ${goal ? `<div style="margin-top:10px">${UI.bar(pct, 'gold')}</div>` : ''}
+        <div class="row" style="margin-top:12px">${can ? `<button class="btn pri" id="cpRec">Record payment</button><button class="btn" id="cpWho">Choose members</button><button class="btn" id="cpAmt">Amount per member</button><button class="btn" id="cpEdit">Edit</button>` : ''}<button class="btn" id="cpPdf">PDF</button><button class="btn" id="cpXls">Excel</button></div>
+        ${!ex ? `<p class="small muted" style="margin:10px 0 0">No amount is expected yet, so balances can't be worked out. Use <b>Amount per member</b> (same for everyone) or <b>Set</b> on a member's row (different amounts), and <b>Choose members</b> if only some members take part (e.g. those travelling).</p>` : ''}</div>
+      <div class="card"><div class="row between" style="margin-bottom:8px"><h3 style="margin:0">Members (${rows.length})</h3><input type="search" id="cpQ" placeholder="Search a name" value="${esc(st.cQ || '')}" style="max-width:220px"></div>
+        <div class="chips c-chips">${[['all', 'All', rows.length], ['owing', 'Still owe', rows.filter(r => r.bal > 0).length], ['Paid', 'Paid', cnt('Paid')], ['Partial', 'Partial', cnt('Partial')], ['Unpaid', 'Not paid', cnt('Unpaid')], ['Overpaid', 'Overpaid', cnt('Overpaid')]].filter(x => x[0] === 'all' || x[2]).map(([k, l, n]) => `<button class="btn sm ${f === k ? 'pri' : ''}" data-cf="${k}">${l} · ${n}</button>`).join('')}</div>
+        ${UI.table([{ label: 'Member', f: r => nameLink(r.id) }, { label: 'Expected', n: 1, f: r => (r.e ? fmt(r.e) : '—') + (can ? ` <button class="btn sm ghost" data-cx="${r.id}" title="Set this member's amount">Set</button>` : '') }, { label: 'Paid', n: 1, f: r => `<b>${fmt(r.p)}</b>` }, { label: 'Balance', n: 1, f: r => r.e ? `<b style="color:${r.bal ? 'var(--bad)' : 'var(--ok)'}">${fmt(r.bal)}</b>` : '—' }, { label: 'Status', f: r => statusPill(r.st) }, { label: 'Payments', n: 1, f: r => r.n }, { label: 'Last paid', f: r => r.last ? U.fmtD(r.last) : '—' }, { label: '', f: r => can && c.status !== 'Closed' ? `<button class="btn sm pri" data-cr="${r.id}">Record</button>` : '' }], shown, { empty: rows.length ? 'Nobody matches this filter.' : 'No members yet. Use Choose members, or record the first payment.' })}
+        ${shown.length ? `<div class="bk-total c-total"><span>Total (${shown.length})</span><b>${fmt(shown.reduce((t, r) => t + r.e, 0))}</b><b>${fmt(shown.reduce((t, r) => t + r.p, 0))}</b><b style="color:var(--bad)">${fmt(shown.reduce((t, r) => t + r.bal, 0))}</b></div><div class="small muted" style="text-align:right;margin-top:4px">expected · paid · balance</div>` : ''}</div>
+      <div class="card"><h3>Payments (${pays.length})</h3>${UI.table([{ label: 'Date', f: p => U.fmtD(p.date) + (p.vno ? `<div class="small muted mono">${esc(p.vno)}</div>` : '') }, { label: 'Member', f: p => nameLink(p.memberId) }, { label: 'Into', f: p => methodPill(p.method) + `<div class="small muted">› ${esc(fundOf('cpay', p, acctOf(p.method)))}</div>` }, { label: 'Note', f: p => esc(p.note || '') }, { label: 'Amount', n: 1, f: p => `<b style="color:var(--ok)">${fmt(p.amount)}</b>` }, { label: '', f: p => bin('fin_cpay|' + p.id, `${mName(p.memberId)} · ${c.name} · ${fmt(p.amount)}`) }], pays, { click: can ? 1 : 0, empty: 'No payments yet.' })}</div>`;
+    el.querySelector('#cBack').onclick = () => { st.cView = ''; A.render(); };
+    el.querySelectorAll('[data-cf]').forEach(b => b.onclick = () => { st.cFilter = b.dataset.cf; A.render(); });
+    const qi = el.querySelector('#cpQ'); qi.oninput = U.debounce(() => { st.cQ = qi.value; A.render(); setTimeout(() => { const n = document.getElementById('cpQ'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 0); }, 250);
+    el.querySelectorAll('[data-cr]').forEach(b => b.onclick = (e) => { e.stopPropagation(); contribPay(c, null, b.dataset.cr); });
+    el.querySelectorAll('[data-cx]').forEach(b => b.onclick = (e) => { e.stopPropagation(); setMemberAmount(c, b.dataset.cx); });
+    UI.bindRows(el.querySelectorAll('.card')[2] || el, id => { const p = St.get('fin_cpay', id); if (p) contribPay(c, p); });
+    const on = (id, fn) => { const b = el.querySelector(id); if (b) b.onclick = fn; };
+    on('#cpRec', () => contribPay(c)); on('#cpEdit', () => contribEdit(c)); on('#cpWho', () => chooseMembers(c)); on('#cpAmt', () => perMemberAmount(c));
+    const ex2 = (kind) => async (e) => { const b = e.currentTarget; b.disabled = true; try { await exportSection('contrib|' + c.id, '', U.today(), kind); } catch (x) { UI.fail(x); } finally { b.disabled = false; } };
+    on('#cpPdf', ex2('pdf')); on('#cpXls', ex2('xlsx'));
+  }
+  async function saveContrib(c, part, msg) { guard(); await St.patch('fin_contribs', c.id, part, { summary: msg || ('Contribution ' + c.name) }); }
+  function setMemberAmount(c, mid) {
+    const cur = c.expected && c.expected[mid] != null ? c.expected[mid] : '';
+    UI.edit({ title: `${mName(mid)} · ${c.name}`, rec: { amt: cur }, fields: [{ k: 'amt', label: `Amount expected from ${mName(mid)}`, type: 'number', min: 0, hint: `Leave empty to use the amount for everyone${c.perMember ? ' (' + fmt(c.perMember) + ')' : ''}. Enter 0 if this member doesn't need to give.` }],
+      onSave: async v => { const ex = Object.assign({}, c.expected || {}); if (v.amt === '' || v.amt == null) delete ex[mid]; else ex[mid] = +v.amt; await saveContrib(c, { expected: ex }, 'Amount for ' + mName(mid)); } });
+  }
+  function perMemberAmount(c) {
+    UI.edit({ title: 'Amount per member · ' + c.name, rec: { perMember: c.perMember || '' }, fields: [{ k: 'perMember', label: 'Amount each member should give', type: 'number', min: 0, hint: 'Members with their own amount (set on their row) keep it.' }],
+      onSave: async v => { await saveContrib(c, { perMember: +v.perMember || null }); } });
+  }
+  function chooseMembers(c) {
+    const sel = new Set(c.participants && c.participants.length ? c.participants : cMembers(c).map(m => m.id));
+    const all = St.live('members').filter(m => m.status !== 'inactive' || sel.has(m.id)).sort(U.by('name'));
+    const body = document.createElement('div');
+    const draw = (q) => { body.querySelector('#cmList').innerHTML = all.filter(m => !q || m.name.toLowerCase().includes(q)).map(m => `<label class="cm-row"><input type="checkbox" data-cm="${m.id}" ${sel.has(m.id) ? 'checked' : ''}> <span>${esc(m.name)}</span><small class="muted">${esc((m.sections || []).join('/'))}</small></label>`).join(''); body.querySelector('#cmN').textContent = sel.size + ' chosen'; body.querySelectorAll('[data-cm]').forEach(x => x.onchange = () => { x.checked ? sel.add(x.dataset.cm) : sel.delete(x.dataset.cm); body.querySelector('#cmN').textContent = sel.size + ' chosen'; }); };
+    body.innerHTML = `<p class="small muted" style="margin-top:0">Only the chosen members are expected to give (for example, the people travelling). Choose nobody to expect it from every active member.</p>
+      <div class="row" style="margin-bottom:8px"><input type="search" id="cmQ" placeholder="Search" style="flex:1;min-width:0"><button class="btn sm" id="cmAll">All</button><button class="btn sm" id="cmNone">None</button><b class="small" id="cmN"></b></div><div id="cmList" class="cm-list"></div>`;
+    draw('');
+    body.querySelector('#cmQ').oninput = (e) => draw(e.target.value.toLowerCase());
+    body.querySelector('#cmAll').onclick = () => { all.forEach(m => sel.add(m.id)); draw(body.querySelector('#cmQ').value.toLowerCase()); };
+    body.querySelector('#cmNone').onclick = () => { sel.clear(); draw(body.querySelector('#cmQ').value.toLowerCase()); };
+    UI.modal({ title: 'Members for ' + c.name, body, buttons: [{ label: 'Cancel' }, { label: 'Save', cls: 'pri', onClick: async () => { await saveContrib(c, { participants: [...sel] }, 'Members for ' + c.name); UI.toast(sel.size ? sel.size + ' members chosen' : 'Expected from every active member'); } }] });
   }
   function contribEdit(c, kind) {
     c = c || { status: 'Active', start: U.today(), kind: kind || 'goal' };
@@ -466,7 +525,7 @@
       <label class="f"><span>Payment type</span><select id="mcMeth">${F.METHODS.map(x => `<option>${esc(x)}</option>`).join('')}</select></label>
       <label class="f full"><span>Note (optional)</span><input type="text" id="mcNote" placeholder="e.g. for October"></label></div>`;
     const sel = body.querySelector('#mcCat'), amt = body.querySelector('#mcAmt');
-    const sync = () => { body.querySelector('#mcNewWrap').hidden = sel.value !== '__new'; const c = St.get('fin_contribs', sel.value); if (c && c.perMember) { const rest = Math.max(0, c.perMember - cPaidBy(c.id, m.id)); if (!amt.value) amt.value = rest || ''; } };
+    const sync = () => { body.querySelector('#mcNewWrap').hidden = sel.value !== '__new'; const c = St.get('fin_contribs', sel.value); if (c && cExpected(c, m.id)) { const rest = Math.max(0, cExpected(c, m.id) - cPaidBy(c.id, m.id)); if (!amt.value) amt.value = rest || ''; } };
     if (!cats.length) sel.value = '__new';
     sel.onchange = sync; sync();
     UI.modal({ title: 'Record contribution · ' + m.name, body, buttons: [{ label: 'Cancel' }, { label: 'Save', cls: 'pri', onClick: async () => {
@@ -479,19 +538,13 @@
     } }] });
   }
   F.memberContrib = memberContrib;
-  function contribPay(c, rec) {
-    rec = rec || { contribId: c.id, amount: c.perMember || '', date: U.today(), method: 'Cash' };
-    UI.edit({ title: (rec.id ? 'Edit payment · ' : 'Record payment · ') + c.name, rec, fields: [{ k: 'memberId', label: 'Member', type: 'select', options: obligated().map(m => [m.id, m.name]), req: true }, { k: 'amount', label: 'Amount', type: 'number', min: 1, req: true }, { k: 'date', label: 'Date', type: 'date', req: true }, methodField],
+  function contribPay(c, rec, mid) {
+    rec = rec || { contribId: c.id, memberId: mid || '', amount: mid ? (Math.max(0, cExpected(c, mid) - cPaidBy(c.id, mid)) || '') : (c.perMember || ''), date: U.today(), method: 'Cash' };
+    const opts = U.uniq(cMembers(c).concat(F.members().filter(m => !m.archived && m.status !== 'inactive')).map(m => m.id)).map(id => St.get('members', id)).filter(Boolean).sort(U.by('name'));
+    UI.edit({ title: (rec.id ? 'Edit payment · ' : 'Record payment · ') + c.name, rec, fields: [{ k: 'memberId', label: 'Member', type: 'select', options: opts.map(m => [m.id, m.name + (cExpected(c, m.id) ? ' · owes ' + fmt(Math.max(0, cExpected(c, m.id) - cPaidBy(c.id, m.id))) : '')]), req: true }, { k: 'amount', label: 'Amount', type: 'number', min: 1, req: true }, { k: 'date', label: 'Date', type: 'date', req: true }, methodField, { k: 'note', label: 'Note (optional)', full: true }],
       onSave: v => { guard(); return St.put('fin_cpay', Object.assign({}, rec, v, { contribId: c.id }), { summary: 'Contribution ' + c.name }); }, deleteFn: rec.id ? () => { guard(); return St.del('fin_cpay', rec.id); } : null });
   }
-  function contribDetail(c) {
-    const pays = CP().filter(p => p.contribId === c.id).sort(U.by('date', -1));
-    const md = UI.modal({ title: c.name, wide: true, body: `<h3>Member status</h3>${UI.table([{ label: 'Member', f: m => nameLink(m.id) }, { label: 'Required', n: 1, f: m => c.perMember ? fmt(c.perMember) : '—' }, { label: 'Paid', n: 1, f: m => fmt(cPaidBy(c.id, m.id)) }, { label: 'Balance', n: 1, f: m => c.perMember ? fmt(Math.max(0, c.perMember - cPaidBy(c.id, m.id))) : '—' }, { label: 'Status', f: m => { const p = cPaidBy(c.id, m.id); return statusPill(c.perMember ? (p <= 0 ? 'Unpaid' : p < c.perMember ? 'Partial' : 'Paid') : (p > 0 ? 'Paid' : 'Unpaid')); } }], obligated(), { empty: 'No members.' })}
-      <h3 style="margin-top:14px">Payments</h3>${UI.table([{ label: 'Member', f: p => nameLink(p.memberId) }, { label: 'Date', f: p => U.fmtD(p.date) }, { label: 'Amount', n: 1, f: p => fmt(p.amount) }, { label: 'Type', f: p => methodPill(p.method) }, { label: '', f: p => bin('fin_cpay|' + p.id, `${mName(p.memberId)} · ${c.name} · ${fmt(p.amount)}`) }], pays, { click: F.canEdit() ? 1 : 0, empty: 'No payments yet.' })}`, buttons: [{ label: 'Close' }] });
-    bindBins(md.body, () => { md.close(); contribDetail(c); });
-    md.body.addEventListener('click', (e) => { const a = e.target.closest('.mlink'); if (!a) return; e.preventDefault(); e.stopPropagation(); md.close(); memberDetail(a.dataset.mem); }, true);
-    UI.bindRows(md.body, id => { md.close(); contribPay(c, St.get('fin_cpay', id)); });
-  }
+  function contribDetail(c) { if (!c) return; A.state.fin = Object.assign(A.state.fin || {}, { tab: 'contribs', cView: c.id, cFilter: 'all', cQ: '' }); document.querySelectorAll('.modal-bg').forEach(x => x.remove()); A.render(); }
 
   // ---------- income & expenses ----------
   function incomeRows() {
@@ -879,9 +932,11 @@
       } else {
         const c = list[0] || {}; const all = cCollected(c.id);
         R.stats = [['Collected in period', fmt(tp)], ['Collected all time', fmt(all)], ...(c.target ? [['Target', fmt(c.target)], ['Still needed', fmt(Math.max(0, c.target - all))]] : [])];
-        const mem = c.perMember ? obligated() : F.members().filter(m => CP().some(p => p.contribId === c.id && p.memberId === m.id));
-        const rows = mem.map(m => { const pp = pays.filter(p => p.memberId === m.id).reduce((s, p) => s + (+p.amount || 0), 0), pa = cPaidBy(c.id, m.id); return [m.name, c.perMember ? +c.perMember : '', pp, pa, c.perMember ? Math.max(0, c.perMember - pa) : '']; }).sort((a, b) => b[3] - a[3]);
-        R.tables.push({ h: 'Per member', head: ['Member', 'Expected', 'Paid in period', 'Paid all time', 'Balance'], body: rows, money: [1, 2, 3, 4], total: ['Total', c.perMember ? c.perMember * mem.length : '', tp, rows.reduce((s, r) => s + r[3], 0), c.perMember ? rows.reduce((s, r) => s + (+r[4] || 0), 0) : ''] });
+        const mem = cMembers(c);
+        const rows = mem.map(m => { const e = cExpected(c, m.id), pp = pays.filter(p => p.memberId === m.id).reduce((s, p) => s + (+p.amount || 0), 0), pa = cPaidBy(c.id, m.id); return [m.name, e || '', pp, pa, e ? Math.max(0, e - pa) : '', cStatus(c, m.id)]; }).sort((a, b) => (+b[4] || 0) - (+a[4] || 0) || a[0].localeCompare(b[0]));
+        const tex = rows.reduce((s, r) => s + (+r[1] || 0), 0), tbal = rows.reduce((s, r) => s + (+r[4] || 0), 0);
+        if (tex) R.stats.push(['Expected', fmt(tex)], ['Outstanding', fmt(tbal)]);
+        R.tables.push({ h: 'Per member', head: ['Member', 'Expected', 'Paid in period', 'Paid all time', 'Balance', 'Status'], body: rows, money: [1, 2, 3, 4], total: ['Total', tex || '', tp, rows.reduce((s, r) => s + r[3], 0), tex ? tbal : '', ''] });
       }
       R.tables.push({ h: 'Payments', head: ['Date', 'Voucher', 'Member', ...(x === '*' ? ['Contribution'] : []), 'Into', 'Amount'], body: pays.map(p => [p.date, p.vno || '', mName(p.memberId), ...(x === '*' ? [(St.get('fin_contribs', p.contribId) || {}).name || ''] : []), intoOf('cpay', p), +p.amount || 0]), money: [x === '*' ? 5 : 4], total: ['Total', '', '', ...(x === '*' ? [''] : []), '', tp] });
       return R;
