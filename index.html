@@ -646,6 +646,23 @@ input,textarea,select{ font-size:16px !important; }
   .noti-item:active{background:var(--card2);} .noti-item.new{background:var(--primary-soft);}
   .noti-item b{display:block;color:var(--text);font-size:13.5px;} .noti-item span{display:block;color:var(--text-soft);font-size:12.5px;margin-top:2px;overflow-wrap:anywhere;} .noti-item small{display:block;color:var(--text-faint);font-size:11px;margin-top:4px;}
   .noti-kind{width:9px;height:9px;border-radius:50%;margin-top:5px;flex-shrink:0;background:var(--blue);} .noti-kind.sched{background:var(--present);} .noti-kind.notice{background:var(--late);}
+  .big-alert{position:fixed;inset:0;z-index:16000;display:flex;align-items:center;justify-content:center;padding:20px}
+  .ba-backdrop{position:absolute;inset:0;background:rgba(5,12,28,.62);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);animation:fadeIn .2s ease both}
+  .ba-card{position:relative;width:100%;max-width:400px;background:var(--card);border:1px solid var(--border);border-top:5px solid var(--ba);border-radius:24px;padding:20px 20px 18px;box-shadow:0 30px 80px rgba(0,0,0,.55);text-align:center;animation:baIn .38s cubic-bezier(.34,1.45,.64,1) both}
+  .big-alert.out .ba-card{animation:baOut .2s ease forwards}.big-alert.out .ba-backdrop{opacity:0;transition:opacity .2s}
+  .ba-top{display:flex;align-items:center;gap:8px;justify-content:center;flex-wrap:wrap;font-size:12px;color:var(--text-soft)}
+  .ba-label{font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--ba)}
+  .ba-count{background:var(--card2);border:1px solid var(--border);border-radius:20px;padding:1px 8px;font-weight:700;color:var(--text)}
+  .ba-icon{width:76px;height:76px;margin:14px auto 10px;border-radius:50%;display:grid;place-items:center;font-size:38px;background:color-mix(in srgb,var(--ba) 18%,transparent);box-shadow:0 0 0 8px color-mix(in srgb,var(--ba) 8%,transparent);animation:baPulse 1.6s ease-in-out 2}
+  .ba-card h2{margin:0 0 8px;font-size:20px;line-height:1.25;color:var(--text)}
+  .ba-body{margin:0 0 16px;color:var(--text-soft);font-size:14.5px;line-height:1.5;white-space:pre-line;max-height:40vh;overflow:auto;text-align:left}
+  .ba-card h2 + .ba-btns{margin-top:16px}
+  .ba-btns{display:flex;gap:8px}.ba-btns .btn{flex:1;min-width:0;justify-content:center}
+  @keyframes baIn{from{opacity:0;transform:translateY(24px) scale(.92)}to{opacity:1;transform:none}}
+  @keyframes baOut{to{opacity:0;transform:translateY(12px) scale(.96)}}
+  @keyframes baPulse{50%{box-shadow:0 0 0 16px color-mix(in srgb,var(--ba) 4%,transparent)}}
+  @keyframes fadeIn{from{opacity:0}}
+  @media (prefers-reduced-motion:reduce){.ba-card,.ba-icon{animation:none}}
   .noti-pop{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 12px);transform:translateX(-50%);width:calc(100% - 24px);max-width:396px;z-index:15600;background:var(--card2);border:1px solid var(--border);border-left:4px solid var(--primary);border-radius:16px;padding:12px 14px;box-shadow:0 16px 40px rgba(0,0,0,.5);cursor:pointer;animation:popDown .35s cubic-bezier(.34,1.4,.64,1) both;}
   .noti-pop b{display:block;color:var(--text);font-size:14px;} .noti-pop span{display:block;color:var(--text-soft);font-size:12.5px;margin-top:3px;}
   .noti-pop.out{animation:popUp .35s ease forwards;}
@@ -3398,6 +3415,31 @@ function buildNotifications(){
     if(x.memberId === loggedInMember.id && (x.status === 'approved' || x.status === 'declined') && dec > weekAgo)
       out.push({ id: 'xd:' + x.id + ':' + x.status, kind: 'sched', at: dec, title: x.status === 'approved' ? '✅ Your ruhusa was approved' : '❌ Your ruhusa was declined', body: `${x.title || 'Rehearsal'}${x.date ? ' on ' + x.date : ''}`, tab: 'mahudhurio' });
   });
+  // v32: changes, new songs, tomorrow's sessions, sign-ups waiting
+  const whenOf = (ev)=> ev.date ? `${fmtDayDate(ev.date)} · ${ev.time}` : `Every ${ev.day} · ${ev.time}`;
+  (data.schedule || []).forEach(ev=>{
+    if(ev.updatedAt && ev.updatedAt > weekAgo && ev.updatedBy !== loggedInMember.id)
+      out.push({ id: 'su:' + ev.id + ':' + ev.updatedAt, kind: 'change', at: ev.updatedAt, title: '🔁 Schedule changed: ' + (ev.title || 'Rehearsal'), body: 'Now: ' + whenOf(ev), tab: 'ratiba' });
+  });
+  (data.events || []).forEach(ev=>{
+    if(ev.updatedAt && ev.updatedAt > weekAgo && ev.updatedBy !== loggedInMember.id)
+      out.push({ id: 'eu:' + ev.id + ':' + ev.updatedAt, kind: 'change', at: ev.updatedAt, title: '🔁 Event updated: ' + (ev.title || 'Choir event'), body: [ev.date && fmtDayDate(ev.date), ev.time, ev.venue].filter(Boolean).join(' · '), tab: 'events' });
+  });
+  (data.songs || []).forEach(sg=>{
+    if(sg.createdAt && sg.createdAt > weekAgo && sg.createdBy !== loggedInMember.id)
+      out.push({ id: 'sg:' + sg.id, kind: 'song', at: sg.createdAt, title: '🎵 New song: ' + (sg.title || 'Song'), body: [sg.category, sg.audioUrl ? 'with audio to practise' : '', sg.lyrics ? 'lyrics included' : ''].filter(Boolean).join(' · ') || 'Open Songs to learn it.', tab: 'songs' });
+  });
+  { const t = new Date(); t.setDate(t.getDate() + 1); const tds = localDateStr(t), tday = weekdayOf(tds);
+    (data.schedule || []).forEach(ev=>{
+      if(!ev.time || !(ev.date ? ev.date === tds : ev.day === tday)) return;
+      if(data.removed && data.removed['auto_' + ev.id + '_' + tds]) return;
+      const at = new Date(tds + 'T' + ev.time + ':00').getTime() - 86400000;
+      if(now >= at) out.push({ id: 'tm:' + ev.id + ':' + tds, kind: 'sched', at, title: `🎶 Tomorrow: ${ev.title || 'Rehearsal'} at ${ev.time}`, body: `${tday}, ${fmtDayDate(tds)}. Ask for ruhusa in the app if you can't come.`, tab: 'ratiba' });
+    }); }
+  if(isRealAdmin()) (data.pendingMembers || []).forEach(p=>{
+    const at = p.requestedAt ? new Date(p.requestedAt).getTime() : 0;
+    if(at > weekAgo) out.push({ id: 'pm:' + p.id, kind: 'people', at, title: '👤 New sign-up waiting: ' + p.name, body: 'Open Members to approve or decline.', tab: 'wanachama' });
+  });
   myNotices.forEach(n=>{
     const t = discType(n.type);
     out.push({ id: 'd:' + n.id, kind: 'notice', at: n.createdAt, title: `📌 New notice from the choir leadership`, body: `${t[1]}: ${n.note}`, tab: 'home' });
@@ -3431,6 +3473,53 @@ function systemNotify(title, body, tag){
     }
   }catch(e){}
 }
+/* v32: big in-app alerts — one card at a time, with Open / Next */
+const BIG_ALERT_KEY = 'choir_big_alerts', ALERT_SOUND_KEY = 'choir_alert_sound';
+function bigAlertsOn(){ return lsGet(BIG_ALERT_KEY) !== 'off'; }
+function alertSoundOn(){ return lsGet(ALERT_SOUND_KEY) !== 'off'; }
+let alertQueue = [];
+const ALERT_KIND = { ann: ['Announcement','#F5B942'], sched: ['Schedule','#4FC3F7'], change: ['Update','#B39DDB'], song: ['Songs','#5ED6A6'], people: ['Members','#FF9E80'], notice: ['Notice','#EF5350'] };
+function alertChime(){
+  if(!alertSoundOn()) return;
+  try{
+    const C = window.AudioContext || window.webkitAudioContext; if(!C) return;
+    const ctx = alertChime.ctx = alertChime.ctx || new C();
+    [[880,0],[1318.5,0.14]].forEach(([f,t])=>{ const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, ctx.currentTime + t); g.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime + t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + t + 0.35); o.connect(g).connect(ctx.destination); o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.4); });
+  }catch(e){}
+  try{ if(navigator.vibrate) navigator.vibrate([90,50,90]); }catch(e){}
+}
+function queueBigAlerts(list){
+  list.forEach(n=>{ if(!alertQueue.some(x=>x.id===n.id)) alertQueue.push(n); });
+  if(!document.getElementById('big-alert')) showNextAlert(true);
+}
+function showNextAlert(first){
+  const old = document.getElementById('big-alert'); if(old) old.remove();
+  const n = alertQueue.shift(); if(!n) return;
+  const m = /^(\p{Extended_Pictographic}\uFE0F?)\s*(.*)$/u.exec(n.title || '');
+  const icon = m ? m[1] : '🔔', title = m ? m[2] : n.title;
+  const [label, color] = ALERT_KIND[n.kind] || ['Update','#F5B942'];
+  const left = alertQueue.length;
+  const el = document.createElement('div'); el.id = 'big-alert'; el.className = 'big-alert';
+  el.innerHTML = `<div class="ba-backdrop"></div>
+    <div class="ba-card" role="alertdialog" aria-modal="true" aria-labelledby="ba-title" style="--ba:${color}">
+      <div class="ba-top"><span class="ba-label">${label}</span><span class="ba-time">${fmtChatTime(n.at)}</span>${left ? `<span class="ba-count">+${left} more</span>` : ''}</div>
+      <div class="ba-icon">${icon}</div>
+      <h2 id="ba-title">${escapeHtml(title)}</h2>
+      ${n.body ? `<p class="ba-body">${escapeHtml(n.body.length > 600 ? n.body.slice(0, 600) + '…' : n.body)}</p>` : ''}
+      <div class="ba-btns">
+        <button class="btn ghost" id="ba-close">${left ? 'Close' : 'Got it'}</button>
+        ${left ? '<button class="btn ghost" id="ba-next">Next</button>' : ''}
+        <button class="btn primary-glow" id="ba-open">Open</button>
+      </div>
+    </div>`;
+  document.body.appendChild(el);
+  if(first) alertChime();
+  const done = ()=>{ el.classList.add('out'); setTimeout(()=>el.remove(), 220); };
+  el.querySelector('#ba-close').onclick = ()=>{ alertQueue = []; done(); };
+  el.querySelector('.ba-backdrop').onclick = ()=>{ alertQueue = []; done(); };
+  const nx = el.querySelector('#ba-next'); if(nx) nx.onclick = ()=> showNextAlert(false);
+  el.querySelector('#ba-open').onclick = ()=>{ alertQueue = []; done(); closeNotiPanel(); jumpTo(n.tab || 'home'); };
+}
 function inAppPop(n){
   const old = document.getElementById('noti-pop'); if(old) old.remove();
   const el = document.createElement('div'); el.id = 'noti-pop'; el.className = 'noti-pop';
@@ -3448,7 +3537,7 @@ function checkNotifications(){
     // first run on this phone: don't replay old items, except things from the last 10 minutes
     list.forEach(n=>{ if(Date.now() - n.at > 10*60000) sent.add(n.id); });
   }
-  let fresh = list.filter(n=>!sent.has(n.id) && n.at <= Date.now() && Date.now() - n.at < 6*3600000);
+  let fresh = list.filter(n=>!sent.has(n.id) && n.at <= Date.now() && Date.now() - n.at < 48*3600000);
   // never alert someone about their own announcement
   fresh = fresh.filter(n=>{
     if(n.kind !== 'ann') return true;
@@ -3456,11 +3545,15 @@ function checkNotifications(){
     return !(a && a.byMemberId && a.byMemberId === loggedInMember.id);
   });
   list.forEach(n=>{ if(n.kind === 'ann'){ const a = (data.announcements||[]).find(x=>'a:'+x.id === n.id); if(a && a.byMemberId === loggedInMember.id) sent.add(n.id); } });
-  fresh.slice(0, 3).forEach(n=>{
-    sent.add(n.id);
-    if(document.visibilityState === 'visible') inAppPop(n);
-    systemNotify(n.title, n.body, n.id);
-  });
+  const visible = document.visibilityState === 'visible';
+  const show = fresh.slice(0, 6);
+  fresh.forEach(n=>sent.add(n.id));
+  if(visible && show.length){
+    const PRI = { ann:0, notice:1, change:2, sched:3, people:4, song:5 };
+    const ordered = show.slice().sort((x,y)=>(PRI[x.kind] ?? 9) - (PRI[y.kind] ?? 9) || x.at - y.at);
+    if(bigAlertsOn()) queueBigAlerts(ordered); else inAppPop(ordered[0]);
+  }
+  show.slice(0, 3).forEach(n=>{ if(!visible || Date.now() - n.at < 6*3600000) systemNotify(n.title, n.body, n.id); });
   saveNotiSent(sent);
   updateNotifDot();
 }
@@ -3499,6 +3592,16 @@ function openNotiPanel(){
           <div class="li-sub">Get a notification when someone writes in the choir chat.</div></div>
         <label class="switch"><input type="checkbox" id="chat-switch" ${chatPushOff() ? '' : 'checked'}><i></i></label>
       </div>` : ''}
+      <div class="noti-settings">
+        <div style="flex:1;min-width:0;"><div class="li-main">Big alerts in the app</div>
+          <div class="li-sub">Show news, changes and reminders as a large card while the app is open.</div></div>
+        <label class="switch"><input type="checkbox" id="big-switch" ${bigAlertsOn() ? 'checked' : ''}><i></i></label>
+      </div>
+      <div class="noti-settings">
+        <div style="flex:1;min-width:0;"><div class="li-main">Alert sound</div>
+          <div class="li-sub">A short chime and vibration with each new alert.</div></div>
+        <label class="switch"><input type="checkbox" id="sound-switch" ${alertSoundOn() ? 'checked' : ''}><i></i></label>
+      </div>
       <div class="noti-list">
         ${list.length ? list.map(n=>`
           <button class="noti-item ${n.at > seen ? 'new' : ''}" data-noti-tab="${n.tab}">
@@ -3514,6 +3617,8 @@ function openNotiPanel(){
   root.querySelector('.noti-backdrop').onclick = close;
   root.querySelector('#noti-close').onclick = close;
   root.querySelectorAll('[data-noti-tab]').forEach(b=>{ b.onclick = ()=>{ close(); jumpTo(b.dataset.notiTab); }; });
+  const bs = root.querySelector('#big-switch'); if(bs) bs.onchange = ()=>{ lsSet(BIG_ALERT_KEY, bs.checked ? null : 'off'); showToast(bs.checked ? 'Big alerts on' : 'Big alerts off'); };
+  const ss2 = root.querySelector('#sound-switch'); if(ss2) ss2.onchange = ()=>{ lsSet(ALERT_SOUND_KEY, ss2.checked ? null : 'off'); if(ss2.checked) alertChime(); };
   const cs = root.querySelector('#chat-switch');
   if(cs) cs.onchange = async ()=>{ lsSet(CHAT_PUSH_KEY, cs.checked ? null : '1'); await registerPush(true); showToast(cs.checked ? 'Chat notifications on' : 'Chat notifications off'); };
   const sw = root.querySelector('#noti-switch');
@@ -5385,6 +5490,7 @@ function attachHandlers(){
     b.onclick = ()=>{
       const ev = data.schedule.find(e=>e.id===b.dataset.saveSchedule);
       if(!ev) return;
+      b.dataset.before = JSON.stringify([ev.title, ev.day, ev.time, ev.date||'']);
       const title = document.getElementById('es-title').value.trim();
       if(!title){ return; }
       ev.type = document.getElementById('es-type').value;
@@ -5393,6 +5499,7 @@ function attachHandlers(){
       ev.time = document.getElementById('es-time').value;
       const dateVal = document.getElementById('es-date').value;
       if(dateVal) ev.date = dateVal; else delete ev.date;
+      if(JSON.stringify([ev.title, ev.day, ev.time, ev.date||'']) !== b.dataset.before){ ev.updatedAt = Date.now(); ev.updatedBy = loggedInMember.id; }
       editingScheduleId = null;
       saveData(); render();
     };
@@ -5531,7 +5638,7 @@ function attachHandlers(){
       lyrics: document.getElementById('song-lyrics').value.trim(), audioUrl: cleanLink(document.getElementById('song-audio').value) };
     const existing = editingLibSongId ? data.songs.find(x=>x.id===editingLibSongId) : null;
     if(existing){ Object.assign(existing, fields); showToast('Song updated'); }
-    else data.songs.push({ id: uid(), ...fields });
+    else data.songs.push({ id: uid(), ...fields, createdAt: Date.now(), createdBy: loggedInMember.id });
     editingLibSongId = null; showSongForm = false;
     saveData(); render(true);
   };
@@ -5605,11 +5712,13 @@ function attachHandlers(){
       const title = document.getElementById('ee-title').value.trim();
       const date = document.getElementById('ee-date').value;
       if(!title || !date){ return; }
+      const before = JSON.stringify([ev.title, ev.date, ev.time||'', ev.venue||'']);
       ev.title = title; ev.date = date;
       ev.type = document.getElementById('ee-type').value;
       ev.time = document.getElementById('ee-time').value;
       ev.venue = document.getElementById('ee-venue').value.trim();
       ev.notes = document.getElementById('ee-notes').value.trim();
+      if(JSON.stringify([ev.title, ev.date, ev.time||'', ev.venue||'']) !== before){ ev.updatedAt = Date.now(); ev.updatedBy = loggedInMember.id; }
       const secs = readSections('ee'); if(secs){ ev.sections = secs; const names = secs.map(x=>x.name); ev.songs.forEach(sg=>{ if(sg.section && !names.includes(sg.section)) sg.section = ''; }); normalizeEventSongs(ev); }
       editingEventId = null;
       saveData(); render();
