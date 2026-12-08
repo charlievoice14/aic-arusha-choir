@@ -646,6 +646,21 @@ input,textarea,select{ font-size:16px !important; }
   .noti-item:active{background:var(--card2);} .noti-item.new{background:var(--primary-soft);}
   .noti-item b{display:block;color:var(--text);font-size:13.5px;} .noti-item span{display:block;color:var(--text-soft);font-size:12.5px;margin-top:2px;overflow-wrap:anywhere;} .noti-item small{display:block;color:var(--text-faint);font-size:11px;margin-top:4px;}
   .noti-kind{width:9px;height:9px;border-radius:50%;margin-top:5px;flex-shrink:0;background:var(--blue);} .noti-kind.sched{background:var(--present);} .noti-kind.notice{background:var(--late);}
+  .ba-preview{margin:-6px -6px 12px;padding:7px 10px;border-radius:12px;background:color-mix(in srgb,var(--ba) 16%,transparent);color:var(--text);font-size:12.5px;font-weight:700}
+  .ba-big .ba-card{max-width:440px;border-top-width:8px;padding:26px 22px 20px}
+  .ba-big .ba-icon{width:96px;height:96px;font-size:50px}
+  .ba-big .ba-card h2{font-size:23px}
+  .ba-big .ba-body{font-size:15.5px;text-align:center}
+  .al-banner{display:flex;gap:12px;align-items:center;border-left:5px solid var(--ba);cursor:pointer;background:linear-gradient(90deg,color-mix(in srgb,var(--ba) 14%,var(--card)) 0%,var(--card) 70%)}
+  .al-banner b{display:block;color:var(--text);font-size:15px}.al-banner span{display:block;color:var(--text-soft);font-size:13px;margin-top:2px}
+  .al-ic{width:46px;height:46px;flex:none;border-radius:50%;display:grid;place-items:center;font-size:24px;background:color-mix(in srgb,var(--ba) 20%,transparent)}
+  .al-lbl{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--ba)}
+  .al-form summary{cursor:pointer;list-style:none}.al-form summary::-webkit-details-marker{display:none}
+  .al-pick{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+  .al-style{border:1px solid color-mix(in srgb,var(--ba) 50%,transparent);background:transparent;color:var(--text);border-radius:20px;padding:6px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+  .al-style.on{background:var(--ba);color:#0F2140;border-color:var(--ba)}
+  .al-icon{width:40px;height:40px;border-radius:12px;border:1px solid var(--border);background:var(--card2);font-size:20px;cursor:pointer}
+  .al-icon.on{border-color:var(--primary);box-shadow:0 0 0 2px var(--primary)}
   .big-alert{position:fixed;inset:0;z-index:16000;display:flex;align-items:center;justify-content:center;padding:20px}
   .ba-backdrop{position:absolute;inset:0;background:rgba(5,12,28,.62);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);animation:fadeIn .2s ease both}
   .ba-card{position:relative;width:100%;max-width:400px;background:var(--card);border:1px solid var(--border);border-top:5px solid var(--ba);border-radius:24px;padding:20px 20px 18px;box-shadow:0 30px 80px rgba(0,0,0,.55);text-align:center;animation:baIn .38s cubic-bezier(.34,1.45,.64,1) both}
@@ -1071,7 +1086,8 @@ function genCode(){
 const APP_VERSION = 6;   // bump when releasing; older copies of the app are blocked from saving
 const COLLECTIONS = ['schedule','members','sessions','announcements','songs','events'];
 function mergeSharedDefaults(d){
-  const out = { schedule:[], members:[], sessions:[], announcements:[], songs:[], events:[], pendingMembers:[], adminPasscode:null, removed:{}, ...d };
+  const out = { schedule:[], members:[], sessions:[], announcements:[], songs:[], events:[], pendingMembers:[], alerts:[], adminPasscode:null, removed:{}, ...d };
+  if(!Array.isArray(out.alerts)) out.alerts = [];
   if(!Array.isArray(out.pendingMembers)) out.pendingMembers = [];
   if(!out.removed || typeof out.removed !== 'object') out.removed = {};
   return purgeRemoved(out);
@@ -2013,7 +2029,7 @@ function renderHome(){
       </div>
     </div>`).join('') : `<div class="empty">No announcements yet.</div>`;
 
-  const announceForm = isAdmin() ? `
+  const announceForm = isAdmin() ? alertFormHtml() + `
     <div class="card" style="margin-top:2px;">
       <h2>Post an announcement</h2>
       <p class="desc">Share news, rehearsal changes, or reminders with the choir.</p>
@@ -2037,6 +2053,7 @@ function renderHome(){
 
   return `
     ${noticeBannerHtml()}
+    ${alertBannersHtml()}
     ${pendingHomeBanner()}
     ${pushHintHtml()}
     ${bannerHtml}
@@ -3415,6 +3432,11 @@ function buildNotifications(){
     if(x.memberId === loggedInMember.id && (x.status === 'approved' || x.status === 'declined') && dec > weekAgo)
       out.push({ id: 'xd:' + x.id + ':' + x.status, kind: 'sched', at: dec, title: x.status === 'approved' ? '✅ Your ruhusa was approved' : '❌ Your ruhusa was declined', body: `${x.title || 'Rehearsal'}${x.date ? ' on ' + x.date : ''}`, tab: 'mahudhurio' });
   });
+  // v33: big alerts sent by an administrator (shown until they expire)
+  activeAlerts().forEach(al=>{
+    if(al.byMemberId === loggedInMember.id) return;
+    out.push({ id: 'al:' + al.id, kind: 'al_' + (al.style || 'info'), at: al.createdAt, title: (al.icon || '📣') + ' ' + al.title, body: al.message || '', tab: 'home', sticky: true });
+  });
   // v32: changes, new songs, tomorrow's sessions, sign-ups waiting
   const whenOf = (ev)=> ev.date ? `${fmtDayDate(ev.date)} · ${ev.time}` : `Every ${ev.day} · ${ev.time}`;
   (data.schedule || []).forEach(ev=>{
@@ -3478,7 +3500,7 @@ const BIG_ALERT_KEY = 'choir_big_alerts', ALERT_SOUND_KEY = 'choir_alert_sound';
 function bigAlertsOn(){ return lsGet(BIG_ALERT_KEY) !== 'off'; }
 function alertSoundOn(){ return lsGet(ALERT_SOUND_KEY) !== 'off'; }
 let alertQueue = [];
-const ALERT_KIND = { ann: ['Announcement','#F5B942'], sched: ['Schedule','#4FC3F7'], change: ['Update','#B39DDB'], song: ['Songs','#5ED6A6'], people: ['Members','#FF9E80'], notice: ['Notice','#EF5350'] };
+const ALERT_KIND = { al_info: ['Information','#4FC3F7'], al_important: ['Important','#F5B942'], al_urgent: ['Urgent','#EF5350'], al_good: ['Good news','#5ED6A6'], al_event: ['Event','#B39DDB'], ann: ['Announcement','#F5B942'], sched: ['Schedule','#4FC3F7'], change: ['Update','#B39DDB'], song: ['Songs','#5ED6A6'], people: ['Members','#FF9E80'], notice: ['Notice','#EF5350'] };
 function alertChime(){
   if(!alertSoundOn()) return;
   try{
@@ -3499,9 +3521,10 @@ function showNextAlert(first){
   const icon = m ? m[1] : '🔔', title = m ? m[2] : n.title;
   const [label, color] = ALERT_KIND[n.kind] || ['Update','#F5B942'];
   const left = alertQueue.length;
-  const el = document.createElement('div'); el.id = 'big-alert'; el.className = 'big-alert';
+  const el = document.createElement('div'); el.id = 'big-alert'; el.className = 'big-alert' + (n.kind && n.kind.startsWith('al_') ? ' ba-big' : '');
   el.innerHTML = `<div class="ba-backdrop"></div>
     <div class="ba-card" role="alertdialog" aria-modal="true" aria-labelledby="ba-title" style="--ba:${color}">
+      ${n.preview ? `<div class="ba-preview">✓ ${escapeHtml(n.preview)}</div>` : ''}
       <div class="ba-top"><span class="ba-label">${label}</span><span class="ba-time">${fmtChatTime(n.at)}</span>${left ? `<span class="ba-count">+${left} more</span>` : ''}</div>
       <div class="ba-icon">${icon}</div>
       <h2 id="ba-title">${escapeHtml(title)}</h2>
@@ -3515,10 +3538,77 @@ function showNextAlert(first){
   document.body.appendChild(el);
   if(first) alertChime();
   const done = ()=>{ el.classList.add('out'); setTimeout(()=>el.remove(), 220); };
-  el.querySelector('#ba-close').onclick = ()=>{ alertQueue = []; done(); };
-  el.querySelector('.ba-backdrop').onclick = ()=>{ alertQueue = []; done(); };
+  // "Got it" moves on to anything that arrived meanwhile; "Close" clears the queue
+  const gotIt = ()=>{ if(!left && alertQueue.length) return showNextAlert(false); alertQueue = []; done(); };
+  el.querySelector('#ba-close').onclick = gotIt;
+  el.querySelector('.ba-backdrop').onclick = ()=>{ if(alertQueue.length) return showNextAlert(false); done(); };
   const nx = el.querySelector('#ba-next'); if(nx) nx.onclick = ()=> showNextAlert(false);
   el.querySelector('#ba-open').onclick = ()=>{ alertQueue = []; done(); closeNotiPanel(); jumpTo(n.tab || 'home'); };
+  if(n.preview || n.tab === 'home'){ const ob = el.querySelector('#ba-open'); if(currentTab === (n.tab || 'home') || n.preview){ ob.remove(); } }
+}
+/* the person who adds or changes something sees the same card, so they know what members will see */
+function authorPreview(n){
+  if(!bigAlertsOn()) return;
+  alertQueue = alertQueue.filter(x=>!x.preview);
+  queueBigAlerts([Object.assign({ at: Date.now(), preview: 'Sent. Members see this alert on their phones' }, n)]);
+}
+/* ---------------- v33: big alerts an administrator sends by hand ---------------- */
+const ALERT_STYLES = [['info','Information'],['important','Important'],['urgent','Urgent'],['good','Good news'],['event','Event']];
+const ALERT_ICONS = ['📣','⚠️','🎉','🙏','🎶','📅','⛪','✅','❗','🕒','🚌','💰'];
+function activeAlerts(){ const t = todayStr(); return (data.alerts || []).filter(a=>a && a.title && (!a.until || a.until >= t)).sort((a,b)=>b.createdAt - a.createdAt); }
+function alertBannersHtml(){
+  const list = activeAlerts(); if(!list.length) return '';
+  return list.map(a=>{ const c = (ALERT_KIND['al_' + (a.style||'info')] || ALERT_KIND.al_info)[1]; return `
+    <div class="card al-banner" style="--ba:${c}" data-show-alert="${a.id}" role="button" tabindex="0">
+      <div class="al-ic">${escapeHtml(a.icon || '📣')}</div>
+      <div style="flex:1;min-width:0;"><div class="al-lbl">${escapeHtml((ALERT_KIND['al_' + (a.style||'info')] || ALERT_KIND.al_info)[0])}${a.until ? ' · until ' + fmtDateShort(a.until) : ''}</div><b>${escapeHtml(a.title)}</b>${a.message ? `<span>${escapeHtml(a.message.length > 140 ? a.message.slice(0,140) + '…' : a.message)}</span>` : ''}</div>
+      ${isAdmin() ? `<button class="btn danger small" data-del-alert="${a.id}">Remove</button>` : ''}
+    </div>`; }).join('');
+}
+let alertDraft = { style: 'important', icon: '📣' };
+function alertFormHtml(){
+  if(!isAdmin()) return '';
+  const d = alertDraft; const until = d.until || (()=>{ const x = new Date(); x.setDate(x.getDate() + 3); return localDateStr(x); })();
+  return `<details class="card al-form" ${d.open ? 'open' : ''}>
+    <summary><h2 style="display:inline;">📣 Send a big alert</h2></summary>
+    <p class="desc" style="margin-top:8px;">Pops up as a large card on every member's phone the next time they open the app, and stays on Home until the date you choose. Use it for urgent or important news.</p>
+    <div class="row"><input type="text" id="al-title" placeholder="Title (e.g. Rehearsal moved to 4 pm)" value="${escapeHtml(d.title || '')}" style="flex:1;min-width:150px;"></div>
+    <div class="row"><textarea id="al-msg" placeholder="Message" style="width:100%;">${escapeHtml(d.message || '')}</textarea></div>
+    <div class="al-pick">${ALERT_STYLES.map(([k,l])=>`<button type="button" class="al-style ${d.style===k?'on':''}" data-al-style="${k}" style="--ba:${ALERT_KIND['al_'+k][1]}">${l}</button>`).join('')}</div>
+    <div class="al-pick">${ALERT_ICONS.map(i=>`<button type="button" class="al-icon ${d.icon===i?'on':''}" data-al-icon="${i}">${i}</button>`).join('')}</div>
+    <div class="row" style="align-items:center;"><span style="color:var(--text-soft);font-size:13px;">Show until</span><input type="date" id="al-until" value="${until}" min="${todayStr()}" style="flex:1;min-width:0;"></div>
+    <div class="row" style="margin-bottom:0;"><button class="btn ghost" id="al-preview" style="flex:1;">Preview</button><button class="btn primary-glow" id="al-send" style="flex:1;">Send alert</button></div>
+  </details>`;
+}
+function readAlertDraft(){
+  const g = (id)=>{ const e = document.getElementById(id); return e ? e.value : ''; };
+  alertDraft = Object.assign(alertDraft, { title: g('al-title').trim(), message: g('al-msg').trim(), until: g('al-until') });
+  return alertDraft;
+}
+function attachAlertHandlers(){
+  const f = document.querySelector('.al-form'); if(f) f.addEventListener('toggle', ()=>{ alertDraft.open = f.open; });
+  document.querySelectorAll('[data-al-style]').forEach(b=>{ b.onclick = ()=>{ readAlertDraft(); alertDraft.style = b.dataset.alStyle; document.querySelectorAll('[data-al-style]').forEach(x=>x.classList.toggle('on', x===b)); }; });
+  document.querySelectorAll('[data-al-icon]').forEach(b=>{ b.onclick = ()=>{ readAlertDraft(); alertDraft.icon = b.dataset.alIcon; document.querySelectorAll('[data-al-icon]').forEach(x=>x.classList.toggle('on', x===b)); }; });
+  const card = (d)=>({ id: 'preview', kind: 'al_' + d.style, at: Date.now(), title: d.icon + ' ' + (d.title || 'Your title'), body: d.message, tab: 'home' });
+  const pv = document.getElementById('al-preview');
+  if(pv) pv.onclick = ()=>{ const d = readAlertDraft(); alertQueue = []; queueBigAlerts([Object.assign(card(d), { preview: 'Preview only. Nothing has been sent yet' })]); };
+  const send = document.getElementById('al-send');
+  if(send) send.onclick = ()=>{
+    const d = readAlertDraft();
+    if(!d.title){ document.getElementById('al-title').focus(); showToast('Add a title'); return; }
+    const al = { id: uid(), title: d.title, message: d.message, style: d.style, icon: d.icon, until: d.until || '', createdAt: Date.now(), byMemberId: loggedInMember.id, by: loggedInMember.name };
+    data.alerts = (data.alerts || []).concat([al]);
+    alertDraft = { style: d.style, icon: d.icon };
+    saveData(); render(true);
+    authorPreview(card(al));
+  };
+  document.querySelectorAll('[data-del-alert]').forEach(b=>{
+    b.onclick = (e)=>{ e.stopPropagation(); showConfirmModal('Remove this alert? It disappears from everyone\'s Home screen.', ()=>{ data.alerts = (data.alerts || []).filter(a=>a.id !== b.dataset.delAlert); saveData(); render(true); }); };
+  });
+  document.querySelectorAll('[data-show-alert]').forEach(el=>{
+    const show = (e)=>{ if(e.target.closest('[data-del-alert]')) return; const a = (data.alerts || []).find(x=>x.id === el.dataset.showAlert); if(!a) return; alertQueue = []; queueBigAlerts([{ id: 'al:' + a.id, kind: 'al_' + (a.style || 'info'), at: a.createdAt, title: (a.icon || '📣') + ' ' + a.title, body: a.message || '', tab: 'home' }]); };
+    el.onclick = show; el.onkeydown = (e)=>{ if(e.key === 'Enter') show(e); };
+  });
 }
 function inAppPop(n){
   const old = document.getElementById('noti-pop'); if(old) old.remove();
@@ -3535,9 +3625,9 @@ function checkNotifications(){
   if(!notiPrimed){
     notiPrimed = true;
     // first run on this phone: don't replay old items, except things from the last 10 minutes
-    list.forEach(n=>{ if(Date.now() - n.at > 10*60000) sent.add(n.id); });
+    list.forEach(n=>{ if(!n.sticky && Date.now() - n.at > 10*60000) sent.add(n.id); });
   }
-  let fresh = list.filter(n=>!sent.has(n.id) && n.at <= Date.now() && Date.now() - n.at < 48*3600000);
+  let fresh = list.filter(n=>!sent.has(n.id) && n.at <= Date.now() && (n.sticky || Date.now() - n.at < 48*3600000));
   // never alert someone about their own announcement
   fresh = fresh.filter(n=>{
     if(n.kind !== 'ann') return true;
@@ -3549,7 +3639,7 @@ function checkNotifications(){
   const show = fresh.slice(0, 6);
   fresh.forEach(n=>sent.add(n.id));
   if(visible && show.length){
-    const PRI = { ann:0, notice:1, change:2, sched:3, people:4, song:5 };
+    const PRI = { al_urgent:-5, al_important:-4, al_info:-3, al_good:-3, al_event:-3, ann:0, notice:1, change:2, sched:3, people:4, song:5 };
     const ordered = show.slice().sort((x,y)=>(PRI[x.kind] ?? 9) - (PRI[y.kind] ?? 9) || x.at - y.at);
     if(bigAlertsOn()) queueBigAlerts(ordered); else inAppPop(ordered[0]);
   }
@@ -3917,7 +4007,7 @@ function renderProfileEdit(){
 function paintFallback(){ return renderHome(); }
 
 function attachV6Handlers(){
-  attachPendingAdminHandlers(); attachPendingHandlers();
+  attachPendingAdminHandlers(); attachPendingHandlers(); attachAlertHandlers();
   document.querySelectorAll('select[data-voice]').forEach(sel=>{
     const sync = ()=>{ const row = document.getElementById(sel.dataset.voice + '-instr-row'); if(row) row.style.display = sel.value === 'Musician' ? '' : 'none'; };
     sel.addEventListener('change', sync); sync();
@@ -5426,6 +5516,7 @@ function attachHandlers(){
     data.announcements.push({ id: uid(), byMemberId: loggedInMember.id, title, message, date: todayStr(), postedAt: new Date().toISOString(), sms: !!(smsBox && smsBox.checked) });
     if(smsBox && smsBox.checked) showToast('Posted — SMS is being sent to members');
     saveData(); render();
+    authorPreview({ id: 'pv-ann', kind: 'ann', title: '📢 ' + title, body: message, tab: 'home' });
   };
   document.querySelectorAll('[data-del-announcement]').forEach(b=>{
     b.onclick = ()=>{ data.announcements = data.announcements.filter(a=>a.id!==b.dataset.delAnnouncement); saveData(); render(); };
@@ -5499,9 +5590,11 @@ function attachHandlers(){
       ev.time = document.getElementById('es-time').value;
       const dateVal = document.getElementById('es-date').value;
       if(dateVal) ev.date = dateVal; else delete ev.date;
-      if(JSON.stringify([ev.title, ev.day, ev.time, ev.date||'']) !== b.dataset.before){ ev.updatedAt = Date.now(); ev.updatedBy = loggedInMember.id; }
+      const changed = JSON.stringify([ev.title, ev.day, ev.time, ev.date||'']) !== b.dataset.before;
+      if(changed){ ev.updatedAt = Date.now(); ev.updatedBy = loggedInMember.id; }
       editingScheduleId = null;
       saveData(); render();
+      if(changed) authorPreview({ id: 'pv-su', kind: 'change', title: '🔁 Schedule changed: ' + ev.title, body: 'Now: ' + (ev.date ? `${fmtDayDate(ev.date)} · ${ev.time}` : `Every ${ev.day} · ${ev.time}`), tab: 'ratiba' });
     };
   });
 
@@ -5639,8 +5732,9 @@ function attachHandlers(){
     const existing = editingLibSongId ? data.songs.find(x=>x.id===editingLibSongId) : null;
     if(existing){ Object.assign(existing, fields); showToast('Song updated'); }
     else data.songs.push({ id: uid(), ...fields, createdAt: Date.now(), createdBy: loggedInMember.id });
-    editingLibSongId = null; showSongForm = false;
+    const wasNew = !existing; editingLibSongId = null; showSongForm = false;
     saveData(); render(true);
+    if(wasNew) authorPreview({ id: 'pv-sg', kind: 'song', title: '🎵 New song: ' + fields.title, body: fields.category || 'Open Songs to learn it.', tab: 'songs' });
   };
   const cancelSongEdit = document.getElementById('cancel-song-edit');
   if(cancelSongEdit) cancelSongEdit.onclick = ()=>{ editingLibSongId = null; showSongForm = false; render(true); };
@@ -5685,6 +5779,7 @@ function attachHandlers(){
       songs: []
     });
     saveData(); render();
+    { const ne = data.events[data.events.length - 1]; authorPreview({ id: 'pv-e', kind: 'ann', title: '🎉 New event: ' + ne.title, body: [ne.date, ne.time, ne.venue].filter(Boolean).join(' · '), tab: 'events' }); }
   };
   document.querySelectorAll('[data-toggle-event]').forEach(el=>{
     el.onclick = ()=>{ const id = el.dataset.toggleEvent; openEventId = openEventId === id ? null : id; editingEventId = null; editingSongRef = null; render(); };
@@ -5718,7 +5813,7 @@ function attachHandlers(){
       ev.time = document.getElementById('ee-time').value;
       ev.venue = document.getElementById('ee-venue').value.trim();
       ev.notes = document.getElementById('ee-notes').value.trim();
-      if(JSON.stringify([ev.title, ev.date, ev.time||'', ev.venue||'']) !== before){ ev.updatedAt = Date.now(); ev.updatedBy = loggedInMember.id; }
+      if(JSON.stringify([ev.title, ev.date, ev.time||'', ev.venue||'']) !== before){ ev.updatedAt = Date.now(); ev.updatedBy = loggedInMember.id; setTimeout(()=>authorPreview({ id: 'pv-eu', kind: 'change', title: '🔁 Event updated: ' + ev.title, body: [ev.date && fmtDayDate(ev.date), ev.time, ev.venue].filter(Boolean).join(' · '), tab: 'events' }), 50); }
       const secs = readSections('ee'); if(secs){ ev.sections = secs; const names = secs.map(x=>x.name); ev.songs.forEach(sg=>{ if(sg.section && !names.includes(sg.section)) sg.section = ''; }); normalizeEventSongs(ev); }
       editingEventId = null;
       saveData(); render();
