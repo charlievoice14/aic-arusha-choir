@@ -190,7 +190,7 @@ input,textarea,select{ font-size:16px !important; }
   .announce .a-row{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;}
 
 
-  .unsaved-pill{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom));z-index:15000;background:var(--absent);color:#fff;border:0;border-radius:20px;padding:9px 16px;font:inherit;font-size:13px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.4);cursor:pointer}
+  .unsaved-pill{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom));z-index:15000;background:var(--absent);color:#fff;border:0;border-radius:20px;padding:8px 14px;font:inherit;font-size:12px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.4);cursor:pointer;max-width:calc(100% - 32px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .pend-card h2{display:flex;align-items:center;gap:8px}
   .pend-n{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 7px;border-radius:12px;background:var(--primary);color:var(--on-pri);font-size:13px;font-weight:800}
   .pend-item{border:1px solid var(--border);border-radius:14px;padding:12px;margin-top:10px;background:var(--card2)}
@@ -1258,7 +1258,7 @@ async function loadData(){
   resolveBoundMember();
   updateNotifIcon();
   render();
-  if(BACKEND === 'firebase'){ initPrivateData(); startCommunity(); setTimeout(sessionTick, 1500); }
+  if(BACKEND === 'firebase'){ initPrivateData(); startCommunity(); setTimeout(sessionTick, 1500); if(lsGet(UNSAVED_KEY)) setTimeout(restoreUnsaved, 800); }
 }
 
 async function reloadSharedData(){
@@ -1291,7 +1291,7 @@ function saveData(){
         tx.set(sharedRef, merged);
       });
       baseData = clone(merged);
-      saveRetryN = 0; clearTimeout(saveRetryT); unsavedNotice(false);
+      saveRetryN = 0; clearTimeout(saveRetryT); unsavedNotice(false); lsSet(UNSAVED_KEY, null);
       COLLECTIONS.forEach(k=>(merged[k]||[]).forEach(x=>{ if(x && x.id && data.removed && data.removed[x.id] && !(merged.removed||{})[x.id]) delete data.removed[x.id]; }));
       if(!same(merged, data) && same(local, data)){ data = merged; resolveLoggedInMember(); if(!isEditingField()) render(true); }
       setSyncStatus('live');
@@ -1304,26 +1304,45 @@ function saveData(){
       }
       else if(e && (e.code === 'outdated' || e.code === 'permission-denied')){ showUpdateBanner(); showToast('This copy of the app is out of date — tap Update.'); }
       else if(e && (e.code === 'invalid-argument' || /too large|exceeds the maximum/i.test(e.message || ''))){ showToast('The choir data is too large to save (' + dataSizeKB(data) + ' KB). Delete old sessions or backups, or ask for help.'); unsavedNotice(true); }
-      else { unsavedNotice(true); scheduleSaveRetry(); }
+      else { lastSaveErr = (e && (e.code || e.name)) || 'error'; keepUnsaved(base, local); unsavedNotice(true); scheduleSaveRetry(); }
     }
   });
   return saveChain;
 }
 
 /* a save that didn't reach the server is kept on this phone and tried again until it does */
-let saveRetryT = null, saveRetryN = 0;
+let saveRetryT = null, saveRetryN = 0, lastSaveErr = '';
+const UNSAVED_KEY = 'choir_unsaved_changes';
+/* the phone's connection to the database can get stuck (often after the app was in the background): restart it */
+async function resetConnection(){
+  if(!fsDb) return;
+  try{ await fsDb.disableNetwork(); }catch(e){}
+  try{ await fsDb.enableNetwork(); }catch(e){}
+  try{ if(firebase.auth().currentUser) await firebase.auth().currentUser.getIdToken(true); else { const c = await firebase.auth().signInAnonymously(); fsUid = c && c.user ? c.user.uid : fsUid; } }catch(e){}
+}
+function retryNow(){ clearTimeout(saveRetryT); return resetConnection().then(()=>saveData()); }
 function scheduleSaveRetry(){
   clearTimeout(saveRetryT);
-  const wait = [2000, 5000, 10000, 20000, 30000][Math.min(saveRetryN, 4)]; saveRetryN++;
-  saveRetryT = setTimeout(()=>{ if(navigator.onLine === false) return scheduleSaveRetry(); saveData(); }, wait);
+  const wait = [1500, 4000, 8000, 15000, 30000][Math.min(saveRetryN, 4)]; saveRetryN++;
+  saveRetryT = setTimeout(()=>{ if(navigator.onLine === false) return scheduleSaveRetry(); retryNow(); }, wait);
+}
+/* unsaved changes survive closing the app: they are saved again the next time it opens */
+function keepUnsaved(base, local){ try{ lsSet(UNSAVED_KEY, JSON.stringify({ at: Date.now(), base, local })); }catch(e){} }
+async function restoreUnsaved(){
+  let u = null; try{ u = JSON.parse(lsGet(UNSAVED_KEY) || 'null'); }catch(e){}
+  if(!u || !u.local || Date.now() - (u.at || 0) > 7*86400000){ lsSet(UNSAVED_KEY, null); return; }
+  data = mergeSharedDefaults(merge3(u.base || baseData, u.local, data));
+  resolveLoggedInMember(); render(true);
+  unsavedNotice(true); retryNow();
 }
 function unsavedNotice(on){
   let el = document.getElementById('unsaved-pill');
   if(!on){ if(el) el.remove(); return; }
-  if(!el){ el = document.createElement('button'); el.id = 'unsaved-pill'; el.className = 'unsaved-pill'; el.onclick = ()=>{ saveRetryN = 0; saveData(); el.textContent = 'Saving…'; }; document.body.appendChild(el); }
-  el.textContent = 'Not saved yet — retrying… (tap to try now)';
+  if(!el){ el = document.createElement('button'); el.id = 'unsaved-pill'; el.className = 'unsaved-pill'; el.onclick = ()=>{ saveRetryN = 0; el.textContent = 'Saving…'; retryNow(); }; document.body.appendChild(el); }
+  el.textContent = '⟳ Not saved yet — tap to retry' + (lastSaveErr ? ' · ' + lastSaveErr : '');
 }
-window.addEventListener('online', ()=>{ if(document.getElementById('unsaved-pill')){ saveRetryN = 0; saveData(); } });
+window.addEventListener('online', ()=>{ if(document.getElementById('unsaved-pill')){ saveRetryN = 0; retryNow(); } });
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState === 'visible' && document.getElementById('unsaved-pill')){ saveRetryN = 0; retryNow(); } });
 window.addEventListener('beforeunload', (e)=>{ if(document.getElementById('unsaved-pill')){ e.preventDefault(); e.returnValue = ''; } });
 /* pull-to-refresh waits for changes to finish saving before reloading */
 window.ptrBeforeReload = ()=> Promise.race([saveChain.catch(()=>{}), new Promise(r=>setTimeout(r, 6000))]);
