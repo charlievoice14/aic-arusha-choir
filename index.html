@@ -190,6 +190,7 @@ input,textarea,select{ font-size:16px !important; }
   .announce .a-row{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;}
 
 
+  .unsaved-pill{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom));z-index:15000;background:var(--absent);color:#fff;border:0;border-radius:20px;padding:9px 16px;font:inherit;font-size:13px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.4);cursor:pointer}
   .pend-card h2{display:flex;align-items:center;gap:8px}
   .pend-n{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 7px;border-radius:12px;background:var(--primary);color:var(--on-pri);font-size:13px;font-weight:800}
   .pend-item{border:1px solid var(--border);border-radius:14px;padding:12px;margin-top:10px;background:var(--card2)}
@@ -1290,6 +1291,7 @@ function saveData(){
         tx.set(sharedRef, merged);
       });
       baseData = clone(merged);
+      saveRetryN = 0; clearTimeout(saveRetryT); unsavedNotice(false);
       COLLECTIONS.forEach(k=>(merged[k]||[]).forEach(x=>{ if(x && x.id && data.removed && data.removed[x.id] && !(merged.removed||{})[x.id]) delete data.removed[x.id]; }));
       if(!same(merged, data) && same(local, data)){ data = merged; resolveLoggedInMember(); if(!isEditingField()) render(true); }
       setSyncStatus('live');
@@ -1301,11 +1303,30 @@ function saveData(){
         try{ const snap = await sharedRef.get({ source:'server' }); if(snap.exists){ data = mergeSharedDefaults(snap.data()); baseData = clone(data); resolveLoggedInMember(); render(true); setSyncStatus('live'); } }catch(e2){}
       }
       else if(e && (e.code === 'outdated' || e.code === 'permission-denied')){ showUpdateBanner(); showToast('This copy of the app is out of date — tap Update.'); }
-      else showToast('Could not save — check your internet connection.');
+      else if(e && (e.code === 'invalid-argument' || /too large|exceeds the maximum/i.test(e.message || ''))){ showToast('The choir data is too large to save (' + dataSizeKB(data) + ' KB). Delete old sessions or backups, or ask for help.'); unsavedNotice(true); }
+      else { unsavedNotice(true); scheduleSaveRetry(); }
     }
   });
   return saveChain;
 }
+
+/* a save that didn't reach the server is kept on this phone and tried again until it does */
+let saveRetryT = null, saveRetryN = 0;
+function scheduleSaveRetry(){
+  clearTimeout(saveRetryT);
+  const wait = [2000, 5000, 10000, 20000, 30000][Math.min(saveRetryN, 4)]; saveRetryN++;
+  saveRetryT = setTimeout(()=>{ if(navigator.onLine === false) return scheduleSaveRetry(); saveData(); }, wait);
+}
+function unsavedNotice(on){
+  let el = document.getElementById('unsaved-pill');
+  if(!on){ if(el) el.remove(); return; }
+  if(!el){ el = document.createElement('button'); el.id = 'unsaved-pill'; el.className = 'unsaved-pill'; el.onclick = ()=>{ saveRetryN = 0; saveData(); el.textContent = 'Saving…'; }; document.body.appendChild(el); }
+  el.textContent = 'Not saved yet — retrying… (tap to try now)';
+}
+window.addEventListener('online', ()=>{ if(document.getElementById('unsaved-pill')){ saveRetryN = 0; saveData(); } });
+window.addEventListener('beforeunload', (e)=>{ if(document.getElementById('unsaved-pill')){ e.preventDefault(); e.returnValue = ''; } });
+/* pull-to-refresh waits for changes to finish saving before reloading */
+window.ptrBeforeReload = ()=> Promise.race([saveChain.catch(()=>{}), new Promise(r=>setTimeout(r, 6000))]);
 
 async function savePrefs(){
   // per-device settings (who is logged in on this phone, device lock, notifications)
