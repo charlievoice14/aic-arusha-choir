@@ -44,7 +44,7 @@
     if (!active) return; active = false;
     if (pull >= TH) {
       busy = true; ind.classList.remove('drag'); ind.classList.add('busy'); ind.style.opacity = 1; ind.style.transform = 'translate(-50%, 34px)';
-      setTimeout(() => location.reload(), 350);
+      setTimeout(async () => { try { if (typeof window.ptrBeforeReload === 'function') await window.ptrBeforeReload(); } catch (e) { } location.reload(); }, 350);
     } else hide();
     pull = 0;
   }, { passive: true });
