@@ -1272,6 +1272,7 @@ function saveData(){
   if(BACKEND !== 'firebase') return Promise.resolve();
   const base = clone(baseData || {});
   const local = recordRemovals(base, clone(data));
+  const intended = intendedRemovals(base, local);
   data.removed = clone(local.removed);
   setSyncStatus('saving');
   saveChain = saveChain.then(async ()=>{
@@ -1282,12 +1283,14 @@ function saveData(){
         const remote = snap.exists ? mergeSharedDefaults(snap.data()) : mergeSharedDefaults({});
         if(remote.appVersion > APP_VERSION){ throw Object.assign(new Error('outdated'), {code:'outdated'}); }
         merged = mergeSharedDefaults(merge3(base, local, remote));
+        rescueLost(remote, merged, intended);
         finalizeSessions(merged);
-        guardAgainstWipe(remote, merged);
+        guardAgainstWipe(remote, merged, intended);
         merged.appVersion = APP_VERSION;
         tx.set(sharedRef, merged);
       });
       baseData = clone(merged);
+      COLLECTIONS.forEach(k=>(merged[k]||[]).forEach(x=>{ if(x && x.id && data.removed && data.removed[x.id] && !(merged.removed||{})[x.id]) delete data.removed[x.id]; }));
       if(!same(merged, data) && same(local, data)){ data = merged; resolveLoggedInMember(); if(!isEditingField()) render(true); }
       setSyncStatus('live');
     }catch(e){
@@ -3254,13 +3257,32 @@ let backupBusy = false;
 setInterval(()=>{ if(adminUnlocked) dailyBackup(); }, 30*60000);
 
 /* Refuse any save that would silently remove lots of data (e.g. a phone with an old/empty copy). */
-function guardAgainstWipe(remote, merged){
+/* ids this phone deliberately removed in this save (they were in the last server copy it saw, and are gone here) */
+function intendedRemovals(base, local){
+  const out = new Set();
+  COLLECTIONS.forEach(k=>{ const keep = new Set((local[k]||[]).map(x=>x && x.id)); (base[k]||[]).forEach(x=>{ if(x && x.id && !keep.has(x.id)) out.add(x.id); }); });
+  return out;
+}
+/* Anything on the server that this save would drop without the person having deleted it (for example an old
+   "removed" mark left on this phone) is put back, so nothing is lost and the person's change still saves. */
+function rescueLost(remote, merged, intended){
+  let n = 0; merged.removed = merged.removed || {};
+  COLLECTIONS.forEach(k=>{
+    const keep = new Set((merged[k]||[]).map(x=>x && x.id));
+    (remote[k]||[]).forEach(x=>{
+      if(!x || !x.id || keep.has(x.id) || intended.has(x.id)) return;
+      (merged[k] = merged[k] || []).push(clone(x)); delete merged.removed[x.id]; n++;
+    });
+  });
+  if(n) console.warn('Kept ' + n + ' item(s) that this save would have dropped by mistake');
+  return n;
+}
+function guardAgainstWipe(remote, merged, intended){
   if(allowBulkDelete) return;
   for(const k of COLLECTIONS){
     const before = (remote[k]||[]).length, after = (merged[k]||[]).length;
-    const keep = new Set((merged[k]||[]).map(x=>x && x.id));
-    const lost = (remote[k]||[]).filter(x=>x && x.id && !keep.has(x.id)).length;
-    if((before > 0 && after === 0) || lost > 3){
+    const lost = (remote[k]||[]).filter(x=>x && x.id && intended && intended.has(x.id)).length;
+    if((before > 3 && after === 0) || lost > 3){
       throw Object.assign(new Error('wipe-guard: ' + k + ' ' + before + '→' + after), { code: 'wipe-guard' });
     }
   }
