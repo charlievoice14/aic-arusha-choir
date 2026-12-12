@@ -655,7 +655,6 @@ input,textarea,select{ font-size:16px !important; }
   .al-banner{display:flex;gap:12px;align-items:center;border-left:5px solid var(--ba);cursor:pointer;background:linear-gradient(90deg,color-mix(in srgb,var(--ba) 14%,var(--card)) 0%,var(--card) 70%)}
   .al-banner b{display:block;color:var(--text);font-size:15px}.al-banner span{display:block;color:var(--text-soft);font-size:13px;margin-top:2px}
   .al-acts{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:none}
-  .al-x{width:32px;height:32px;border-radius:50%;border:1px solid var(--border);background:var(--card2);color:var(--text-soft);font-size:14px;cursor:pointer;display:grid;place-items:center}
   .al-ic{width:46px;height:46px;flex:none;border-radius:50%;display:grid;place-items:center;font-size:24px;background:color-mix(in srgb,var(--ba) 20%,transparent)}
   .al-lbl{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--ba)}
   .al-form summary{cursor:pointer;list-style:none}.al-form summary::-webkit-details-marker{display:none}
@@ -1236,7 +1235,7 @@ function subscribeSharedData(){
   unsubscribeShared = sharedRef.onSnapshot({ includeMetadataChanges:true }, (snap)=>{
     setSyncStatus(snap.metadata.fromCache ? 'offline' : 'live');
     if(snap.metadata.hasPendingWrites) return;
-    if(snap.exists) applyRemote(snap.data());
+    if(snap.exists){ applyRemote(snap.data()); pruneRemovedAlerts(); }
   }, (err)=>{ console.error('Live sync error', err); setSyncStatus('offline'); showToast('Live sync stopped — check Firestore rules.'); });
 }
 
@@ -3578,9 +3577,18 @@ function queueBigAlerts(list){
   list.forEach(n=>{ if(!alertQueue.some(x=>x.id===n.id)) alertQueue.push(n); });
   if(!document.getElementById('big-alert')) showNextAlert(true);
 }
+let shownAlertId = null;
+// When an admin removes a manual alert, drop it from every phone: queue and open popup.
+function pruneRemovedAlerts(){
+  const live = new Set((data.alerts || []).map(a=>'al:' + a.id));
+  const gone = n=>n && /^al:/.test(n.id || '') && !n.preview && !live.has(n.id);
+  alertQueue = alertQueue.filter(n=>!gone(n));
+  if(shownAlertId && gone({ id: shownAlertId })){ shownAlertId = null; const el = document.getElementById('big-alert'); if(el) el.remove(); if(alertQueue.length) showNextAlert(false); }
+}
 function showNextAlert(first){
-  const old = document.getElementById('big-alert'); if(old) old.remove();
+  const old = document.getElementById('big-alert'); if(old) old.remove(); shownAlertId = null;
   const n = alertQueue.shift(); if(!n) return;
+  shownAlertId = n.preview ? null : n.id;
   const m = /^(\p{Extended_Pictographic}\uFE0F?)\s*(.*)$/u.exec(n.title || '');
   const icon = m ? m[1] : '🔔', title = m ? m[2] : n.title;
   const [label, color] = ALERT_KIND[n.kind] || ['Update','#F5B942'];
@@ -3620,17 +3628,13 @@ function authorPreview(n){
 const ALERT_STYLES = [['info','Information'],['important','Important'],['urgent','Urgent'],['good','Good news'],['event','Event']];
 const ALERT_ICONS = ['📣','⚠️','🎉','🙏','🎶','📅','⛪','✅','❗','🕒','🚌','💰'];
 function activeAlerts(){ const t = todayStr(); return (data.alerts || []).filter(a=>a && a.title && (!a.until || a.until >= t)).sort((a,b)=>b.createdAt - a.createdAt); }
-const ALERT_HIDE_KEY = 'choir_hidden_alerts';
-function hiddenAlerts(){ try{ return new Set(JSON.parse(lsGet(ALERT_HIDE_KEY) || '[]')); }catch(e){ return new Set(); } }
-function hideAlert(id){ const h = hiddenAlerts(); h.add(id); lsSet(ALERT_HIDE_KEY, JSON.stringify([...h].slice(-100))); }
 function alertBannersHtml(){
-  const hid = hiddenAlerts();
-  const list = activeAlerts().filter(a=>!hid.has(a.id)); if(!list.length) return '';
+  const list = activeAlerts(); if(!list.length) return '';
   return list.map(a=>{ const c = (ALERT_KIND['al_' + (a.style||'info')] || ALERT_KIND.al_info)[1]; return `
     <div class="card al-banner" style="--ba:${c}" data-show-alert="${a.id}" role="button" tabindex="0">
       <div class="al-ic">${escapeHtml(a.icon || '📣')}</div>
       <div style="flex:1;min-width:0;"><div class="al-lbl">${escapeHtml((ALERT_KIND['al_' + (a.style||'info')] || ALERT_KIND.al_info)[0])}${a.until ? ' · until ' + fmtDateShort(a.until) : ''}</div><b>${escapeHtml(a.title)}</b>${a.message ? `<span>${escapeHtml(a.message.length > 140 ? a.message.slice(0,140) + '…' : a.message)}</span>` : ''}</div>
-      <div class="al-acts">${isAdmin() ? `<button class="btn danger small" data-del-alert="${a.id}">Remove for everyone</button>` : ''}<button class="al-x" data-hide-alert="${a.id}" aria-label="Hide this alert" title="Hide on this phone">✕</button></div>
+      ${isAdmin() ? `<div class="al-acts"><button class="btn danger small" data-del-alert="${a.id}">Remove for everyone</button></div>` : ''}
     </div>`; }).join('');
 }
 let alertDraft = { style: 'important', icon: '📣' };
@@ -3673,11 +3677,8 @@ function attachAlertHandlers(){
   document.querySelectorAll('[data-del-alert]').forEach(b=>{
     b.onclick = (e)=>{ e.stopPropagation(); showConfirmModal('Remove this alert? It disappears from everyone\'s Home screen.', ()=>{ data.alerts = (data.alerts || []).filter(a=>a.id !== b.dataset.delAlert); alertQueue = alertQueue.filter(n=>n.id !== 'al:' + b.dataset.delAlert); saveData(); render(true); showToast('Alert removed for everyone'); }); };
   });
-  document.querySelectorAll('[data-hide-alert]').forEach(b=>{
-    b.onclick = (e)=>{ e.stopPropagation(); hideAlert(b.dataset.hideAlert); render(true); showToast('Alert hidden on this phone'); };
-  });
   document.querySelectorAll('[data-show-alert]').forEach(el=>{
-    const show = (e)=>{ if(e.target.closest('[data-del-alert],[data-hide-alert]')) return; const a = (data.alerts || []).find(x=>x.id === el.dataset.showAlert); if(!a) return; alertQueue = []; queueBigAlerts([{ id: 'al:' + a.id, kind: 'al_' + (a.style || 'info'), at: a.createdAt, title: (a.icon || '📣') + ' ' + a.title, body: a.message || '', tab: 'home' }]); };
+    const show = (e)=>{ if(e.target.closest('[data-del-alert]')) return; const a = (data.alerts || []).find(x=>x.id === el.dataset.showAlert); if(!a) return; alertQueue = []; queueBigAlerts([{ id: 'al:' + a.id, kind: 'al_' + (a.style || 'info'), at: a.createdAt, title: (a.icon || '📣') + ' ' + a.title, body: a.message || '', tab: 'home' }]); };
     el.onclick = show; el.onkeydown = (e)=>{ if(e.key === 'Enter') show(e); };
   });
 }
