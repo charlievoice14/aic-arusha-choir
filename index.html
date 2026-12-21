@@ -299,11 +299,15 @@ input,textarea,select{ font-size:16px !important; }
   /* costume photos: always show the whole picture */
   .cos-gallery{max-width:520px;margin-left:auto;margin-right:auto}
   .cos-slides{max-height:none}
-  .cos-slide{background:var(--card2);display:flex;align-items:center;justify-content:center}
-  .cos-slide img{object-fit:contain}
-  .cos-card-img>img,.cos-mini-img img,.cos-thumbs img,.cos-dress-img img,.cos-up-it img{object-fit:contain;background:var(--card2)}
-  .cos-split img{object-fit:cover;object-position:50% 20%}
-  .cos-hero-img img{object-fit:contain;object-position:right center}
+  /* cards & thumbnails: photo fills the whole box (focus on the upper part, where the outfit/faces are) */
+  .cos-card-img>img,.cos-mini-img img,.cos-thumbs img,.cos-dress-img img,.cos-up-it img,.cos-split img,.cos-hero-img img{object-fit:cover;object-position:50% 22%}
+  /* big photo on the costume page: whole picture, with a soft blurred copy filling the sides */
+  .cos-slide{position:relative;overflow:hidden;background:var(--card2);display:flex;align-items:center;justify-content:center}
+  .cos-slide .cos-blur{position:absolute;inset:-30px;width:calc(100% + 60px);height:calc(100% + 60px);object-fit:cover;filter:blur(22px) brightness(.75);transform:scale(1.05)}
+  .cos-slide img.cos-main{position:relative;object-fit:cover;object-position:50% 22%;cursor:zoom-in}
+  .cos-zoom{position:fixed;inset:0;z-index:9999;background:rgba(5,8,18,.94);display:flex;align-items:center;justify-content:center;cursor:zoom-out}
+  .cos-zoom img{max-width:96vw;max-height:92vh;object-fit:contain;border-radius:10px}
+  .cos-zoom b{position:absolute;top:14px;right:18px;color:#fff;font-size:28px}
   .cos-thumbs{justify-content:center}
   @media (min-width:900px){
     .cos-detail{display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:28px;align-items:start}
@@ -5430,7 +5434,7 @@ function renderCostumeDetail(c){
     <div class="cos-top"><button class="cos-ic" id="cos-back" aria-label="Back">‹</button><span>Costume</span><button class="cos-ic" id="cos-share" aria-label="Share">⤴</button></div>
     <div class="cos-detail"><div class="cos-dl">
     <div class="cos-gallery">
-      <div class="cos-slides" id="cos-slides">${Array.from({length:n}, (_,i)=>`<div class="cos-slide">${cosImg(c, i, w)}</div>`).join('')}</div>
+      <div class="cos-slides" id="cos-slides">${Array.from({length:n}, (_,i)=>`<div class="cos-slide">${cosPhoto(c, i, w) ? `<img class="cos-blur" src="${cosPhoto(c, i, w)}" alt="" aria-hidden="true"><img class="cos-main" src="${cosPhoto(c, i, w)}" alt="${escapeHtml(c.name)}">` : cosImg(c, i, w)}</div>`).join('')}</div>
       <div class="cos-lookseg">${LOOKS.map(([k,ic,lb])=>`<button class="${k===w ? 'on' : ''}${hasLook(c,k) ? '' : ' empty'}" data-cos-look="${k}">${ic} ${lb}</button>`).join('')}</div>
       ${n > 1 ? `<div class="cos-dots">${Array.from({length:n}, (_,i)=>`<i class="${i===costumeSlide ? 'on' : ''}"></i>`).join('')}</div>` : ''}
     </div>
@@ -5519,6 +5523,7 @@ function bindCostumes(){
   };
   const sl = q('cos-slides');
   if(sl){ sl.scrollLeft = costumeSlide * sl.clientWidth; sl.onscroll = ()=>{ const i = Math.round(sl.scrollLeft / Math.max(1, sl.clientWidth)); if(i !== costumeSlide){ costumeSlide = i; document.querySelectorAll('.cos-dots i').forEach((d,j)=>d.classList.toggle('on', j===i)); document.querySelectorAll('[data-cos-thumb]').forEach((d,j)=>d.classList.toggle('on', j===i)); } }; }
+  document.querySelectorAll('.cos-slide img.cos-main').forEach(im=>{ im.onclick = ()=>{ const z = document.createElement('div'); z.className = 'cos-zoom'; z.innerHTML = `<img src="${im.src}" alt=""><b>✕</b>`; z.onclick = ()=>z.remove(); document.body.appendChild(z); }; });
   document.querySelectorAll('[data-cos-look]').forEach(b=>{ b.onclick = ()=>{ costumeLook = b.dataset.cosLook; costumeSlide = 0; render(true); }; });
   document.querySelectorAll('[data-cos-thumb]').forEach(b=>{ b.onclick = ()=>{ costumeSlide = +b.dataset.cosThumb; if(sl) sl.scrollTo({ left: costumeSlide * sl.clientWidth, behavior: 'smooth' }); }; });
   if(!isAdmin()) return;
