@@ -150,6 +150,129 @@ input,textarea,select{ font-size:16px !important; }
   .banner .meta span{display:flex;align-items:center;gap:5px;}
   .banner .meta svg{width:14px;height:14px;stroke:var(--hero-tint);}
   .banner-btns{display:flex;gap:8px;flex-wrap:wrap;position:relative;z-index:1;}
+  /* ---- Costumes ---- */
+  .cos-seg{display:flex;gap:6px;padding:5px;margin-bottom:16px;border-radius:16px;background:var(--card);border:1px solid var(--border)}
+  .cos-seg button{white-space:nowrap;flex:1;border:0;background:transparent;color:var(--text-soft);font:600 14px var(--f);padding:11px 8px;border-radius:12px;cursor:pointer}
+  .cos-seg button.on{background:var(--primary);color:#1b1300;box-shadow:0 6px 16px -8px var(--primary)}
+  .cos-seg button i{font-style:normal;font-size:11px;background:rgba(0,0,0,.15);padding:1px 7px;border-radius:10px;margin-left:4px}
+  .cos-eyebrow{font-size:11px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--primary)}
+  .cos-eyebrow.light{color:#FFD98A}
+  .cos-hero{position:relative;display:flex;min-height:230px;border-radius:24px;overflow:hidden;background:linear-gradient(140deg,var(--hero-a),var(--hero-b));color:#fff;cursor:pointer;border:1px solid color-mix(in srgb,var(--primary) 30%,transparent);margin-bottom:18px}
+  .cos-hero-txt{position:relative;z-index:1;flex:1.1;padding:22px 8px 22px 20px;display:flex;flex-direction:column;gap:8px}
+  .cos-hero h2{font:800 26px/1.1 var(--f);margin:0;color:#fff}
+  .cos-hero p{margin:0;font-size:13px;line-height:1.45;color:rgba(255,255,255,.85)}
+  .cos-hero-btn{margin-top:auto;align-self:flex-start;background:#F7C98B;color:#3a2200;font-weight:700;font-size:13px;padding:10px 16px;border-radius:14px}
+  .cos-hero-img{flex:1;position:relative}
+  .cos-hero-img img,.cos-hero-img .cos-ph{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;-webkit-mask-image:linear-gradient(90deg,transparent,#000 28%);mask-image:linear-gradient(90deg,transparent,#000 28%)}
+  .cos-ph{display:grid;place-items:center;width:100%;height:100%;background:linear-gradient(150deg,var(--a,var(--hero-a)),var(--b,var(--hero-b)));color:rgba(255,255,255,.55)}
+  .cos-ph svg{width:42%;max-width:90px}
+  .cos-sw{display:inline-flex;gap:4px;align-items:center}
+  .cos-sw i{width:13px;height:13px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1.5px rgba(255,255,255,.7),0 1px 3px rgba(0,0,0,.3)}
+  .cos-sw.big i{width:18px;height:18px}
+  .cos-strip{display:flex;gap:10px;overflow-x:auto;padding-bottom:6px;margin-bottom:12px;scroll-snap-type:x mandatory;scrollbar-width:none}
+  .cos-strip::-webkit-scrollbar{display:none}
+  .cos-mini{flex:none;width:150px;scroll-snap-align:start;position:relative;background:var(--card);border:1px solid var(--border);border-radius:18px;overflow:hidden;cursor:pointer}
+  .cos-mini .cos-dblock{position:absolute;top:8px;left:8px;z-index:1}
+  .cos-mini-img{height:140px;background:var(--card2)}
+  .cos-mini-img img{width:100%;height:100%;object-fit:cover}
+  .cos-mini-txt{padding:9px 11px 11px;display:flex;flex-direction:column;gap:2px}
+  .cos-mini-txt b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cos-mini-txt span{font-size:11.5px;color:var(--text-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cos-dblock{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:44px;padding:5px 6px;border-radius:12px;background:var(--primary);color:#1b1300;line-height:1}
+  .cos-dblock b{font-size:17px;font-weight:800}
+  .cos-dblock span{font-size:10.5px;font-weight:700;text-transform:uppercase;margin-top:2px}
+  .cos-head{display:flex;justify-content:space-between;align-items:center;margin:8px 0 12px}
+  .cos-chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:14px;scrollbar-width:none}
+  .cos-chips.wrap{flex-wrap:wrap;overflow:visible}
+  .cos-chips::-webkit-scrollbar{display:none}
+  .cos-chips button{flex:none;border:1px solid var(--border);background:var(--card);color:var(--text);font:600 13px var(--f);padding:8px 15px;border-radius:20px;cursor:pointer}
+  .cos-chips button.on{background:var(--primary);border-color:var(--primary);color:#1b1300}
+  .cos-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:20px}
+  @media (min-width:640px){.cos-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+  .cos-card{background:var(--card);border:1px solid var(--border);border-radius:20px;overflow:hidden;cursor:pointer;transition:transform .15s}
+  .cos-card:active{transform:scale(.98)}
+  .cos-card-img{position:relative;aspect-ratio:4/5;background:var(--card2)}
+  .cos-card-img>img{width:100%;height:100%;object-fit:cover}
+  .cos-split{display:flex;width:100%;height:100%;gap:2px}
+  .cos-split>div{flex:1;position:relative;overflow:hidden}
+  .cos-split img{width:100%;height:100%;object-fit:cover}
+  .cos-split em{position:absolute;bottom:6px;left:6px;font-style:normal;font-size:10px;font-weight:700;color:#fff;background:rgba(0,0,0,.45);padding:2px 7px;border-radius:8px}
+  .cos-badge{position:absolute;top:8px;left:8px;background:var(--primary);color:#1b1300;font-size:11px;font-weight:800;padding:4px 9px;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+  .cos-card-body{padding:10px 12px 12px;display:flex;flex-direction:column;gap:3px}
+  .cos-card-body b{font-size:14px;line-height:1.25}
+  .cos-cat{font-size:11.5px;color:var(--text-soft)}
+  .cos-card-foot{display:flex;justify-content:space-between;align-items:center;margin-top:6px;gap:6px}
+  .cos-count{font-size:11px;color:var(--text-faint);white-space:nowrap}
+  .cos-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;font-weight:700}
+  .cos-ic{width:38px;height:38px;border-radius:50%;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:20px;cursor:pointer;display:grid;place-items:center}
+  .cos-gallery{position:relative;border-radius:24px;overflow:hidden;background:var(--card2);margin-bottom:10px}
+  .cos-slides{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;aspect-ratio:4/5;max-height:62vh}
+  .cos-slides::-webkit-scrollbar{display:none}
+  .cos-slide{flex:none;width:100%;height:100%;scroll-snap-align:start}
+  .cos-slide img{width:100%;height:100%;object-fit:cover}
+  .cos-dots{position:absolute;left:14px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:7px}
+  .cos-dots i{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.55);box-shadow:0 1px 3px rgba(0,0,0,.35)}
+  .cos-dots i.on{background:#fff;height:20px;border-radius:5px}
+  .cos-lookseg{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:4px;padding:4px;border-radius:16px;background:rgba(10,16,32,.55);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+  .cos-lookseg button{white-space:nowrap;border:0;background:transparent;color:#fff;font:700 13px var(--f);padding:8px 16px;border-radius:12px;cursor:pointer}
+  .cos-lookseg button.on{background:#fff;color:#1a2440}
+  .cos-lookseg button.empty{opacity:.5}
+  .cos-thumbs{display:flex;gap:8px;margin-bottom:14px}
+  .cos-thumbs button{width:64px;height:76px;padding:0;border-radius:12px;overflow:hidden;border:2px solid transparent;background:var(--card2);cursor:pointer}
+  .cos-thumbs button.on{border-color:var(--primary)}
+  .cos-thumbs img{width:100%;height:100%;object-fit:cover}
+  .cos-info{margin-bottom:16px}
+  .cos-info h1{font:800 24px/1.15 var(--f);margin:0 0 2px}
+  .cos-colors{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .cos-colors span{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;background:var(--card);border:1px solid var(--border);padding:5px 10px 5px 6px;border-radius:14px}
+  .cos-colors i{width:16px;height:16px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1.5px rgba(255,255,255,.6)}
+  .cos-desc{font-size:14px;line-height:1.55;color:var(--text-soft);margin:12px 0 0}
+  .cos-who{display:grid;gap:10px;margin-top:12px}
+  .cos-who>div{background:var(--card);border:1px solid var(--border);border-left:4px solid var(--primary);border-radius:14px;padding:11px 13px;display:flex;flex-direction:column;gap:3px}
+  .cos-who b{font-size:13px}
+  .cos-who span{font-size:14px;line-height:1.45}
+  .cos-evrow{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--border)}
+  .cos-evrow:first-of-type{border-top:0}
+  .cos-evrow.past{opacity:.6}
+  .cos-evrow.past .cos-dblock{background:var(--card2);color:var(--text)}
+  .cos-evtxt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+  .cos-evtxt b{font-size:14px}
+  .cos-evtxt span{font-size:12px;color:var(--text-soft)}
+  .cos-when{font-size:11.5px;font-weight:700;color:var(--text-faint);white-space:nowrap}
+  .cos-when.on{color:var(--present)}
+  .cos-x{border:0;background:transparent;color:var(--text-faint);font-size:14px;cursor:pointer;padding:6px}
+  .cos-note{font-style:italic}
+  .cos-past{margin-top:10px}
+  .cos-past summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--text-soft);padding:6px 0}
+  .cos-dress{display:flex;align-items:center;gap:12px;background:var(--card2);border:1px solid var(--border);border-radius:16px;padding:8px;margin-bottom:12px;cursor:pointer}
+  .cos-dress.home{background:var(--card);margin:16px 0 0;padding:10px;border-color:color-mix(in srgb,var(--primary) 35%,var(--border))}
+  .cos-dress-img{width:58px;height:70px;flex:none;border-radius:12px;overflow:hidden;background:var(--card2)}
+  .cos-dress.home .cos-dress-img{width:76px;height:92px}
+  .cos-dress-img img{width:100%;height:100%;object-fit:cover}
+  .cos-dress-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+  .cos-dress-txt b{font-size:15px}
+  .cos-dress-txt span{font-size:12.5px;color:var(--text-soft);line-height:1.35}
+  .cos-go{font-size:26px;color:var(--text-faint);padding-right:6px}
+  .cos-lbl{font-size:13px;font-weight:600;color:var(--text-soft)}
+  .cos-form .fl{display:block;font-size:12px;font-weight:600;color:var(--text-soft);margin:14px 0 6px}
+  .cos-form .fl small{font-weight:400;color:var(--text-faint)}
+  .cos-form input[type=text],.cos-form textarea{width:100%}
+  .cos-looks{display:grid;gap:12px}
+  @media (min-width:640px){.cos-looks{grid-template-columns:1fr 1fr}}
+  .cos-lookbox{background:var(--card2);border:1px solid var(--border);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:10px}
+  .cos-lookhd{font-size:14px}
+  .cos-up{display:flex;flex-wrap:wrap;gap:8px}
+  .cos-up-it,.cos-up-add{position:relative;width:82px;height:100px;border-radius:12px;overflow:hidden;background:var(--card)}
+  .cos-up-it img{width:100%;height:100%;object-fit:cover}
+  .cos-up-it>button[data-cos-rmph]{position:absolute;top:4px;right:4px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:11px;cursor:pointer}
+  .cos-up-it>span,.cos-cover{position:absolute;bottom:0;left:0;right:0;text-align:center;font-size:10px;font-weight:700;padding:3px;background:rgba(0,0,0,.55);color:#fff;border:0;cursor:pointer}
+  .cos-up-add{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:1.5px dashed var(--border);cursor:pointer;color:var(--text-soft)}
+  .cos-up-add b{font-size:24px;line-height:1}
+  .cos-up-add span{font-size:11px}
+  .cos-palette{display:flex;flex-wrap:wrap;gap:7px}
+  .cos-palette button{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);background:var(--card);color:var(--text);font:500 12.5px var(--f);padding:5px 10px 5px 6px;border-radius:14px;cursor:pointer}
+  .cos-palette button.on{border-color:var(--primary);box-shadow:0 0 0 2px color-mix(in srgb,var(--primary) 35%,transparent)}
+  .cos-palette i{width:16px;height:16px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1.5px rgba(255,255,255,.6)}
   .hol-hero{position:relative;overflow:hidden;border-radius:var(--radius);padding:30px 20px 24px;text-align:center;color:#fff;background:radial-gradient(120% 80% at 50% 0%,rgba(255,255,255,.16),transparent 60%),linear-gradient(150deg,var(--ha),var(--hb));border:1px solid color-mix(in srgb,var(--hg) 45%,transparent);box-shadow:0 14px 40px -18px var(--ha)}
   .hol-hero.hol-compact{padding:20px 14px 16px;margin-top:10px}
   .hol-eyebrow{position:relative;z-index:1;display:inline-block;font-size:12px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--hg);background:rgba(0,0,0,.22);padding:5px 12px;border-radius:20px}
@@ -171,6 +294,7 @@ input,textarea,select{ font-size:16px !important; }
   .hol-themes{display:flex;gap:8px;flex-wrap:wrap}
   .hol-th{border:2px solid transparent;color:#fff;background:linear-gradient(135deg,var(--ha),var(--hb));padding:8px 12px;border-radius:12px;font-size:13px;font-weight:600;cursor:pointer}
   .hol-th.on{border-color:#F5C451;box-shadow:0 0 0 2px rgba(245,196,81,.25)}
+  .ev-cos-chip{font-weight:600;color:var(--primary)}
   .tag.paused{background:rgba(245,196,81,.18);color:#C98A00}
   .bbtn{border:none;border-radius:10px;padding:10px 16px;font-size:13px;font-weight:700;cursor:pointer;font-family:var(--f);display:flex;align-items:center;gap:6px;transition:transform .15s, opacity .15s;}
   .bbtn:active{transform:scale(0.96);}
@@ -1108,10 +1232,11 @@ function genCode(){
 }
 
 const APP_VERSION = 6;   // bump when releasing; older copies of the app are blocked from saving
-const COLLECTIONS = ['schedule','members','sessions','announcements','songs','events','alerts'];
+const COLLECTIONS = ['schedule','members','sessions','announcements','songs','events','alerts','costumes'];
 function mergeSharedDefaults(d){
-  const out = { schedule:[], members:[], sessions:[], announcements:[], songs:[], events:[], pendingMembers:[], alerts:[], adminPasscode:null, removed:{}, ...d };
+  const out = { schedule:[], members:[], sessions:[], announcements:[], songs:[], events:[], pendingMembers:[], alerts:[], costumes:[], adminPasscode:null, removed:{}, ...d };
   if(!Array.isArray(out.alerts)) out.alerts = [];
+  if(!Array.isArray(out.costumes)) out.costumes = [];
   if(!Array.isArray(out.pendingMembers)) out.pendingMembers = [];
   if(!out.removed || typeof out.removed !== 'object') out.removed = {};
   return purgeRemoved(out);
@@ -1603,7 +1728,7 @@ function paintContent(wrap){
   else if(currentTab === 'mahudhurio') wrap.innerHTML = renderMahudhurio();
   else if(currentTab === 'ripoti') wrap.innerHTML = renderRipoti();
   else if(currentTab === 'songs') wrap.innerHTML = renderSongs();
-  else if(currentTab === 'events') wrap.innerHTML = renderEvents();
+  else if(currentTab === 'events') wrap.innerHTML = renderEventsTab();
   else if(currentTab === 'profile') wrap.innerHTML = renderProfileEdit();
   else if(currentTab === 'chat') wrap.innerHTML = renderChat();
   attachHandlers();
@@ -2127,6 +2252,7 @@ function renderHome(){
     ${pendingHomeBanner()}
     ${pushHintHtml()}
     ${bannerHtml}
+    ${homeDressHtml()}
     ${personalCard}
     <h3 class="sec-title">Quick actions</h3>
     <div class="grid-actions">
@@ -5123,6 +5249,274 @@ function plannerResultHtml(eventId, songsToCover, sessionsPerSong){
   `;
 }
 
+/* ---------------- COSTUMES (what to wear, tagged to event dates) ---------------- */
+const COS_CATS = ['Robes','Shirts & blouses','Suits','Dresses','Traditional','Accessories','Other'];
+const COS_COLORS = [['Navy','#1F2F55'],['Royal blue','#2F5BD3'],['Sky blue','#7EB6E8'],['White','#F7F7F2'],['Cream','#EADFC8'],['Black','#1A1A1A'],['Grey','#8E939B'],['Gold','#D9A62E'],['Maroon','#7A1F2B'],['Red','#C9302C'],['Purple','#6B3FA0'],['Green','#2E7D4F'],['Orange','#E58A2B'],['Pink','#E58FB0'],['Brown','#7A5134']];
+let eventsView = 'events', costumeViewId = null, costumeEditId = null, costumeCat = 'All', costumeDraft = null, costumeSlide = 0;
+function costumes(){ return data.costumes || (data.costumes = []); }
+function costumeById(id){ return costumes().find(c=>c.id===id) || null; }
+function cosColorHex(name){ const c = COS_COLORS.find(x=>x[0]===name); return c ? c[1] : name; }
+const LOOKS = [['ladies','👗','Ladies'],['gents','👔','Gents']];
+let costumeLook = null;
+function myLook(){ const m = loggedInMember || {}; const g = m.gender || ((typeof profiles !== 'undefined' && profiles[m.id]) || {}).gender; return g === 'Male' ? 'gents' : g === 'Female' ? 'ladies' : null; }
+function look(c, w){ return (c && c.looks && c.looks[w]) || { photos: [], note: '' }; }
+function hasLook(c, w){ const l = look(c, w); return !!((l.photos||[]).length || l.note); }
+/* the look to show: asked one if it has content, else the other one */
+function pickLook(c, w){ w = w || myLook() || 'ladies'; return hasLook(c, w) || !hasLook(c, w === 'ladies' ? 'gents' : 'ladies') ? w : (w === 'ladies' ? 'gents' : 'ladies'); }
+function photoSrc(k){ return k ? (photos[k] || (costumeDraft && costumeDraft.newPhotos && costumeDraft.newPhotos[k]) || '') : ''; }
+function cosPhoto(c, i, w){ const l = look(c, pickLook(c, w)); return photoSrc((l.photos||[])[i || 0]); }
+function cosEvents(c){ return data.events.filter(e=>e.costumeId === c.id).sort((a,b)=>(a.date + (a.time||'')).localeCompare(b.date + (b.time||''))); }
+function cosNext(c){ const t = todayStr(); return cosEvents(c).find(e=>e.date >= t) || null; }
+function daysUntil(ds){ return Math.round((new Date(ds + 'T00:00:00') - new Date(todayStr() + 'T00:00:00')) / 86400000); }
+function whenLbl(ds){ const d = daysUntil(ds); return d < 0 ? 'Past' : d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : `In ${d} days`; }
+function cosSwatches(c, big){ return (c.colors||[]).length ? `<span class="cos-sw${big ? ' big' : ''}">${c.colors.map(n=>`<i style="--c:${cosColorHex(n)}" title="${escapeHtml(n)}"></i>`).join('')}</span>` : ''; }
+function cosPlaceholder(c){
+  const cols = (c.colors||[]).map(cosColorHex); const a = cols[0] || 'var(--hero-a)', b = cols[1] || cols[0] || 'var(--hero-b)';
+  return `<div class="cos-ph" style="--a:${a};--b:${b}"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M22 8l10 6 10-6 14 8-5 12-6-3v31H19V25l-6 3-5-12z"/></svg></div>`;
+}
+function cosImg(c, i, w, cls){ const p = cosPhoto(c, i, w); return p ? `<img class="${cls||''}" src="${p}" alt="${escapeHtml(c.name)}" loading="lazy">` : cosPlaceholder(c); }
+function dateBlock(ds){ const d = new Date(ds + 'T00:00:00'); return `<div class="cos-dblock"><b>${d.getDate()}</b><span>${d.toLocaleDateString('en-GB',{month:'short'})}</span></div>`; }
+
+/* Small "dress code" strip shown inside an event and on Home */
+function dressCodeHtml(ev, home){
+  const c = ev && ev.costumeId ? costumeById(ev.costumeId) : null;
+  if(!c && !(ev && ev.dressNote)) return '';
+  return `<div class="cos-dress${home ? ' home' : ''}" ${c ? `data-open-costume="${c.id}"` : ''} role="button" tabindex="0">
+    <div class="cos-dress-img">${c ? cosImg(c, 0, myLook()) : '<div class="cos-ph"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M22 8l10 6 10-6 14 8-5 12-6-3v31H19V25l-6 3-5-12z"/></svg></div>'}</div>
+    <div class="cos-dress-txt">
+      <div class="cos-eyebrow">${home ? 'What to wear · ' + whenLbl(ev.date) : 'Dress code'}</div>
+      <b>${c ? escapeHtml(c.name) : 'See note'}</b>
+      ${home ? `<span>${escapeHtml(ev.title)} · ${fmtDayDate(ev.date)}</span>` : ''}
+      ${c && look(c, pickLook(c)).note ? `<span class="cos-note">${LOOKS.find(x=>x[0]===pickLook(c))[1]} ${escapeHtml(look(c, pickLook(c)).note)}</span>` : ''}
+      ${ev.dressNote ? `<span class="cos-note">${escapeHtml(ev.dressNote)}</span>` : ''}
+      ${c ? cosSwatches(c) : ''}
+    </div>
+    ${c ? '<span class="cos-go">›</span>' : ''}
+  </div>`;
+}
+function homeDressHtml(){
+  const t = todayStr();
+  const ev = data.events.filter(e=>e.date >= t && daysUntil(e.date) <= 14 && (e.costumeId && costumeById(e.costumeId) || e.dressNote)).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')))[0];
+  return ev ? dressCodeHtml(ev, true) : '';
+}
+function costumeSelectHtml(id, cur){
+  return `<select id="${id}" style="flex:1;min-width:150px;"><option value="">No costume set</option>${costumes().map(c=>`<option value="${c.id}" ${c.id===cur ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}</select>`;
+}
+function costumeFieldsHtml(prefix, ev){
+  return `<div class="row" style="align-items:center;"><span class="cos-lbl">👔 Costume</span>${costumeSelectHtml(prefix + '-costume', ev && ev.costumeId)}</div>
+    <div class="row"><input type="text" id="${prefix}-dress" value="${escapeHtml((ev && ev.dressNote) || '')}" placeholder="Dress note (optional), e.g. ladies with white headscarf" style="flex:1;"></div>`;
+}
+
+function renderEventsTab(){
+  const seg = `<div class="cos-seg">
+      <button class="${eventsView==='events' ? 'on' : ''}" data-ev-view="events">🎉 Events</button>
+      <button class="${eventsView==='costumes' ? 'on' : ''}" data-ev-view="costumes">👔 Costumes${costumes().length ? ` <i>${costumes().length}</i>` : ''}</button>
+    </div>`;
+  if(eventsView !== 'costumes') return seg + renderEvents();
+  if(costumeEditId) return renderCostumeForm();
+  if(costumeViewId && costumeById(costumeViewId)) return renderCostumeDetail(costumeById(costumeViewId));
+  return seg + renderCostumes();
+}
+
+function renderCostumes(){
+  const admin = isAdmin(), t = todayStr();
+  const upcoming = data.events.filter(e=>e.date >= t && e.costumeId && costumeById(e.costumeId)).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
+  const hero = upcoming[0];
+  const heroHtml = hero ? (()=>{ const c = costumeById(hero.costumeId); return `
+    <div class="cos-hero" data-open-costume="${c.id}" role="button" tabindex="0">
+      <div class="cos-hero-txt">
+        <div class="cos-eyebrow light">Next to wear · ${whenLbl(hero.date)}</div>
+        <h2>${escapeHtml(c.name)}</h2>
+        <p>${escapeHtml(hero.title)}<br>${fmtDayDate(hero.date)}${hero.time ? ' · ' + hero.time : ''}</p>
+        ${cosSwatches(c)}
+        <span class="cos-hero-btn">View costume →</span>
+      </div>
+      <div class="cos-hero-img">${cosImg(c, 0, myLook())}</div>
+    </div>`; })() : '';
+  const strip = upcoming.length > 1 ? `
+    <h3 class="sec-title">Coming up</h3>
+    <div class="cos-strip">${upcoming.slice(1, 12).map(e=>{ const c = costumeById(e.costumeId); return `
+      <div class="cos-mini" data-open-costume="${c.id}" role="button" tabindex="0">
+        ${dateBlock(e.date)}
+        <div class="cos-mini-img">${cosImg(c, 0)}</div>
+        <div class="cos-mini-txt"><b>${escapeHtml(c.name)}</b><span>${escapeHtml(e.title)}</span></div>
+      </div>`; }).join('')}</div>` : '';
+  const cats = ['All', ...COS_CATS.filter(k=>costumes().some(c=>(c.category||'Other')===k))];
+  if(!cats.includes(costumeCat)) costumeCat = 'All';
+  const list = costumes().filter(c=>costumeCat==='All' || (c.category||'Other')===costumeCat);
+  const card = c=>{ const nx = cosNext(c), n = cosEvents(c).length; return `
+    <div class="cos-card" data-open-costume="${c.id}" role="button" tabindex="0">
+      <div class="cos-card-img">${hasLook(c,'ladies') && hasLook(c,'gents') && cosPhoto(c,0,'ladies') && cosPhoto(c,0,'gents') && cosPhoto(c,0,'ladies') !== cosPhoto(c,0,'gents')
+        ? `<div class="cos-split"><div>${cosImg(c,0,'ladies')}<em>Ladies</em></div><div>${cosImg(c,0,'gents')}<em>Gents</em></div></div>` : cosImg(c, 0)}${nx ? `<span class="cos-badge">${fmtDateShort(nx.date)}</span>` : ''}</div>
+      <div class="cos-card-body">
+        <b>${escapeHtml(c.name)}</b>
+        <span class="cos-cat">${escapeHtml(c.category || 'Other')}</span>
+        <div class="cos-card-foot">${cosSwatches(c)}<span class="cos-count">${n ? n + ' event' + (n===1?'':'s') : 'Not tagged'}</span></div>
+      </div>
+    </div>`; };
+  return `
+    ${heroHtml}
+    ${!hero && costumes().length ? `<div class="card hol-soon">👔 <span>No upcoming event has a costume yet. ${admin ? 'Open a costume and tag it to an event, or pick one when you edit an event.' : ''}</span></div>` : ''}
+    ${strip}
+    <div class="cos-head"><h3 class="sec-title" style="margin:0">Costume wardrobe</h3>${admin ? '<button class="btn small" id="cos-add">+ Add costume</button>' : ''}</div>
+    ${cats.length > 2 ? `<div class="cos-chips">${cats.map(k=>`<button class="${k===costumeCat ? 'on' : ''}" data-cos-cat="${escapeHtml(k)}">${escapeHtml(k)}</button>`).join('')}</div>` : ''}
+    ${list.length ? `<div class="cos-grid">${list.map(card).join('')}</div>` : `<div class="card"><div class="empty">${admin ? 'No costumes yet. Add your choir uniforms with photos, then tag each one to the events where it should be worn.' : 'No costumes added yet.'}</div></div>`}`;
+}
+
+function renderCostumeDetail(c){
+  const admin = isAdmin(), t = todayStr();
+  const w = pickLook(c, costumeLook), L = look(c, w);
+  const n = Math.max(1, (L.photos||[]).length);
+  if(costumeSlide >= n) costumeSlide = 0;
+  const both = hasLook(c,'ladies') && hasLook(c,'gents');
+  const evs = cosEvents(c), up = evs.filter(e=>e.date >= t), past = evs.filter(e=>e.date < t).reverse();
+  const evRow = (e, isPast)=>`
+    <div class="cos-evrow${isPast ? ' past' : ''}">
+      ${dateBlock(e.date)}
+      <div class="cos-evtxt"><b>${escapeHtml(e.title)}</b><span>${e.type ? escapeHtml(e.type) + ' · ' : ''}${e.time || ''}${e.venue ? ' · ' + escapeHtml(e.venue) : ''}</span>${e.dressNote ? `<span class="cos-note">${escapeHtml(e.dressNote)}</span>` : ''}</div>
+      ${isPast ? '<span class="cos-when">Worn</span>' : `<span class="cos-when on">${whenLbl(e.date)}</span>`}
+      ${admin ? `<button class="cos-x" data-untag-event="${e.id}" title="Remove this costume from the event">✕</button>` : ''}
+    </div>`;
+  const taggable = data.events.filter(e=>e.date >= t && e.costumeId !== c.id).sort((a,b)=>a.date.localeCompare(b.date));
+  return `
+    <div class="cos-top"><button class="cos-ic" id="cos-back" aria-label="Back">‹</button><span>Costume</span><button class="cos-ic" id="cos-share" aria-label="Share">⤴</button></div>
+    <div class="cos-gallery">
+      <div class="cos-slides" id="cos-slides">${Array.from({length:n}, (_,i)=>`<div class="cos-slide">${cosImg(c, i, w)}</div>`).join('')}</div>
+      <div class="cos-lookseg">${LOOKS.map(([k,ic,lb])=>`<button class="${k===w ? 'on' : ''}${hasLook(c,k) ? '' : ' empty'}" data-cos-look="${k}">${ic} ${lb}</button>`).join('')}</div>
+      ${n > 1 ? `<div class="cos-dots">${Array.from({length:n}, (_,i)=>`<i class="${i===costumeSlide ? 'on' : ''}"></i>`).join('')}</div>` : ''}
+    </div>
+    ${n > 1 ? `<div class="cos-thumbs">${(L.photos||[]).map((k,i)=>`<button class="${i===costumeSlide ? 'on' : ''}" data-cos-thumb="${i}">${cosImg(c, i, w)}</button>`).join('')}</div>` : ''}
+    <div class="cos-info">
+      <div><h1>${escapeHtml(c.name)}</h1><span class="cos-cat">${escapeHtml(c.category || 'Other')}</span></div>
+      ${(c.colors||[]).length ? `<div class="cos-colors">${c.colors.map(nm=>`<span><i style="--c:${cosColorHex(nm)}"></i>${escapeHtml(nm)}</span>`).join('')}</div>` : ''}
+      ${c.desc ? `<p class="cos-desc">${escapeHtml(c.desc)}</p>` : ''}
+      ${L.note ? `<div class="cos-who one"><div><b>${LOOKS.find(x=>x[0]===w)[1]} ${LOOKS.find(x=>x[0]===w)[2]} wear</b><span>${escapeHtml(L.note)}</span></div></div>` : ''}
+      ${!both && !hasLook(c, w === 'ladies' ? 'gents' : 'ladies') ? '' : ''}
+      ${!both ? `<p class="desc" style="margin-top:8px">Same costume for ladies and gents.</p>` : ''}
+    </div>
+    <div class="card">
+      <h2>Wear it on</h2>
+      ${up.length ? up.map(e=>evRow(e)).join('') : '<div class="empty" style="padding:10px 0">Not tagged to any upcoming event.</div>'}
+      ${admin && taggable.length ? `<div class="row" style="margin-top:12px;"><select id="cos-tag-ev" style="flex:1;min-width:160px;"><option value="">Tag to an upcoming event…</option>${taggable.map(e=>`<option value="${e.id}">${fmtDateShort(e.date)} · ${escapeHtml(e.title)}${e.costumeId && costumeById(e.costumeId) ? ' (now: ' + escapeHtml(costumeById(e.costumeId).name) + ')' : ''}</option>`).join('')}</select><button class="btn small" id="cos-tag-btn">Tag</button></div>` : ''}
+      ${admin && !data.events.some(e=>e.date >= t) ? '<p class="desc" style="margin-top:8px">Add an upcoming event in the Events tab, then tag this costume to it.</p>' : ''}
+      ${past.length ? `<details class="cos-past"><summary>Worn before (${past.length})</summary>${past.map(e=>evRow(e, true)).join('')}</details>` : ''}
+    </div>
+    ${admin ? `<div class="row" style="gap:8px;margin-bottom:24px;"><button class="btn" id="cos-edit">Edit costume</button><button class="btn danger" id="cos-del">Delete</button></div>` : ''}`;
+}
+
+function renderCostumeForm(){
+  const d = costumeDraft || {};
+  const lookBox = ([k,ic,lb])=>{ const ph = d.looks[k].photos; return `
+    <div class="cos-lookbox">
+      <div class="cos-lookhd">${ic} <b>${lb}</b></div>
+      <div class="cos-up">
+        ${ph.map((key,i)=>`<div class="cos-up-it">${photoSrc(key) ? `<img src="${photoSrc(key)}">` : ''}<button data-cos-rmph="${k}:${i}" aria-label="Remove photo">✕</button>${i===0 ? '<span>Cover</span>' : `<button class="cos-cover" data-cos-cover="${k}:${i}">Make cover</button>`}</div>`).join('')}
+        ${ph.length < 3 ? `<label class="cos-up-add"><input type="file" accept="image/*" data-cos-file="${k}" multiple hidden><b>+</b><span>Add photo</span></label>` : ''}
+      </div>
+      <input type="text" id="cos-note-${k}" maxlength="200" value="${escapeHtml(d.looks[k].note || '')}" placeholder="${k==='ladies' ? 'e.g. navy dress, white headscarf, black shoes' : 'e.g. white shirt, navy tie, black trousers'}">
+    </div>`; };
+  return `
+    <div class="cos-top"><button class="cos-ic" id="cos-form-back" aria-label="Back">‹</button><span>${costumeEditId === 'new' ? 'New costume' : 'Edit costume'}</span><span style="width:38px"></span></div>
+    <div class="card cos-form">
+      <label class="fl">Name</label>
+      <input type="text" id="cos-name" maxlength="60" value="${escapeHtml(d.name || '')}" placeholder="e.g. Navy robe with gold stole">
+      <label class="fl">Category</label>
+      <div class="cos-chips wrap">${COS_CATS.map(k=>`<button type="button" class="${(d.category||'Robes')===k ? 'on' : ''}" data-cos-fcat="${k}">${k}</button>`).join('')}</div>
+      <label class="fl">Colours</label>
+      <div class="cos-palette">${COS_COLORS.map(([nm,hx])=>`<button type="button" class="${(d.colors||[]).includes(nm) ? 'on' : ''}" data-cos-color="${nm}" title="${nm}"><i style="--c:${hx}"></i>${nm}</button>`).join('')}</div>
+      <label class="fl">Description (optional)</label>
+      <textarea id="cos-desc" rows="2" maxlength="400" placeholder="How to wear it, what goes with it…">${escapeHtml(d.desc || '')}</textarea>
+      <label class="fl">Ladies &amp; gents <small>(photos up to 3 each · leave one empty if everyone wears the same)</small></label>
+      <div class="cos-looks">${LOOKS.map(lookBox).join('')}</div>
+      <div class="row" style="gap:8px;margin-top:14px"><button class="btn" id="cos-save">${costumeEditId === 'new' ? 'Add costume' : 'Save changes'}</button><button class="btn ghost" id="cos-cancel">Cancel</button></div>
+    </div>`;
+}
+function readCostumeDraft(){
+  const d = costumeDraft; if(!d) return d; const v = id=>{ const el = document.getElementById(id); return el ? el.value.trim() : undefined; };
+  if(document.getElementById('cos-name')){ Object.assign(d, { name: v('cos-name'), desc: v('cos-desc') }); LOOKS.forEach(([k])=>{ const nv = v('cos-note-' + k); if(nv !== undefined) d.looks[k].note = nv; }); }
+  return d;
+}
+function resizeCostumePhoto(file){
+  return new Promise((resolve, reject)=>{
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = ()=>{
+      const W = 640, H = 800, c = document.createElement('canvas'); c.width = W; c.height = H;
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0,0,W,H);
+      const k = Math.max(W/img.width, H/img.height), w = img.width*k, h = img.height*k;
+      g.drawImage(img, (W-w)/2, (H-h)/2, w, h); URL.revokeObjectURL(url);
+      let q = 0.82, out = c.toDataURL('image/jpeg', q); while(out.length > 280000 && q > 0.4){ q -= 0.1; out = c.toDataURL('image/jpeg', q); }
+      resolve(out);
+    };
+    img.onerror = ()=>{ URL.revokeObjectURL(url); reject(new Error('bad image')); };
+    img.src = url;
+  });
+}
+function openCostume(id){ eventsView = 'costumes'; costumeViewId = id; costumeEditId = null; costumeSlide = 0; costumeLook = null; if(currentTab !== 'events'){ jumpTo('events'); } else render(); window.scrollTo(0,0); }
+
+function bindCostumes(){
+  const q = id=>document.getElementById(id);
+  document.querySelectorAll('[data-ev-view]').forEach(b=>{ b.onclick = ()=>{ eventsView = b.dataset.evView; costumeViewId = null; costumeEditId = null; render(true); }; });
+  document.querySelectorAll('[data-open-costume]').forEach(el=>{ const go = (e)=>{ e.stopPropagation(); openCostume(el.dataset.openCostume); }; el.onclick = go; el.onkeydown = (e)=>{ if(e.key === 'Enter') go(e); }; });
+  document.querySelectorAll('[data-cos-cat]').forEach(b=>{ b.onclick = ()=>{ costumeCat = b.dataset.cosCat; render(true); }; });
+  if(q('cos-back')) q('cos-back').onclick = ()=>{ costumeViewId = null; render(); };
+  if(q('cos-share')) q('cos-share').onclick = ()=>{
+    const c = costumeById(costumeViewId); if(!c) return; const nx = cosNext(c);
+    const text = `👔 ${c.name}${nx ? `\nWear it on ${fmtDayDate(nx.date)} for ${nx.title}` : ''}${look(c,'ladies').note ? `\n👗 Ladies: ${look(c,'ladies').note}` : ''}${look(c,'gents').note ? `\n👔 Gents: ${look(c,'gents').note}` : ''}${(c.colors||[]).length ? `\nColours: ${c.colors.join(', ')}` : ''}\n— AIC Arusha Choir`;
+    if(navigator.share) navigator.share({ text }).catch(()=>{}); else if(navigator.clipboard) navigator.clipboard.writeText(text).then(()=>showToast('Copied — paste it in WhatsApp'));
+  };
+  const sl = q('cos-slides');
+  if(sl){ sl.scrollLeft = costumeSlide * sl.clientWidth; sl.onscroll = ()=>{ const i = Math.round(sl.scrollLeft / Math.max(1, sl.clientWidth)); if(i !== costumeSlide){ costumeSlide = i; document.querySelectorAll('.cos-dots i').forEach((d,j)=>d.classList.toggle('on', j===i)); document.querySelectorAll('[data-cos-thumb]').forEach((d,j)=>d.classList.toggle('on', j===i)); } }; }
+  document.querySelectorAll('[data-cos-look]').forEach(b=>{ b.onclick = ()=>{ costumeLook = b.dataset.cosLook; costumeSlide = 0; render(true); }; });
+  document.querySelectorAll('[data-cos-thumb]').forEach(b=>{ b.onclick = ()=>{ costumeSlide = +b.dataset.cosThumb; if(sl) sl.scrollTo({ left: costumeSlide * sl.clientWidth, behavior: 'smooth' }); }; });
+  if(!isAdmin()) return;
+  // admin
+  if(q('cos-add')) q('cos-add').onclick = ()=>{ costumeEditId = 'new'; costumeDraft = { name: '', category: costumeCat !== 'All' ? costumeCat : 'Robes', colors: [], looks: { ladies: { photos: [], note: '' }, gents: { photos: [], note: '' } }, newPhotos: {}, removed: [] }; render(); };
+  if(q('cos-edit')) q('cos-edit').onclick = ()=>{ const c = costumeById(costumeViewId); costumeEditId = c.id; costumeDraft = { ...clone(c), colors: [...(c.colors||[])], looks: { ladies: clone(look(c,'ladies')), gents: clone(look(c,'gents')) }, newPhotos: {}, removed: [] }; LOOKS.forEach(([k])=>{ costumeDraft.looks[k].photos = costumeDraft.looks[k].photos || []; }); render(); };
+  if(q('cos-del')) q('cos-del').onclick = ()=>{
+    const c = costumeById(costumeViewId); if(!c) return; const n = cosEvents(c).length;
+    showConfirmModal(`Delete "${escapeHtml(c.name)}"?${n ? ` It will be removed from ${n} event${n===1?'':'s'}.` : ''}`, ()=>{
+      data.costumes = costumes().filter(x=>x.id !== c.id);
+      data.events.forEach(e=>{ if(e.costumeId === c.id) delete e.costumeId; });
+      LOOKS.flatMap(([k])=>look(c,k).photos||[]).forEach(k=>{ try{ fsDb.collection('photos').doc(k).delete().catch(()=>{}); }catch(e){} });
+      costumeViewId = null; saveData(); render(); showToast('Costume deleted');
+    });
+  };
+  if(q('cos-tag-btn')) q('cos-tag-btn').onclick = ()=>{
+    const ev = data.events.find(e=>e.id === q('cos-tag-ev').value); if(!ev){ showToast('Pick an event first'); return; }
+    ev.costumeId = costumeViewId; saveData(); render(true); showToast('Tagged to ' + ev.title);
+  };
+  document.querySelectorAll('[data-untag-event]').forEach(b=>{ b.onclick = (e)=>{ e.stopPropagation(); const ev = data.events.find(x=>x.id === b.dataset.untagEvent); if(ev){ delete ev.costumeId; saveData(); render(true); } }; });
+  // form
+  const back = ()=>{ costumeEditId = null; costumeDraft = null; render(); };
+  if(q('cos-form-back')) q('cos-form-back').onclick = back;
+  if(q('cos-cancel')) q('cos-cancel').onclick = back;
+  document.querySelectorAll('[data-cos-fcat]').forEach(b=>{ b.onclick = ()=>{ readCostumeDraft().category = b.dataset.cosFcat; render(true); }; });
+  document.querySelectorAll('[data-cos-color]').forEach(b=>{ b.onclick = ()=>{ const d = readCostumeDraft(), nm = b.dataset.cosColor; d.colors = d.colors.includes(nm) ? d.colors.filter(x=>x!==nm) : [...d.colors, nm]; render(true); }; });
+  document.querySelectorAll('[data-cos-rmph]').forEach(b=>{ b.onclick = ()=>{ const d = readCostumeDraft(), [w,i] = b.dataset.cosRmph.split(':'), arr = d.looks[w].photos, k = arr[+i]; arr.splice(+i,1); if(d.newPhotos[k]) delete d.newPhotos[k]; else d.removed.push(k); render(true); }; });
+  document.querySelectorAll('[data-cos-cover]').forEach(b=>{ b.onclick = ()=>{ const d = readCostumeDraft(), [w,i] = b.dataset.cosCover.split(':'), arr = d.looks[w].photos; arr.unshift(arr.splice(+i,1)[0]); render(true); }; });
+  document.querySelectorAll('[data-cos-file]').forEach(inp=>{ inp.onchange = async (e)=>{
+    const d = readCostumeDraft(), arr = d.looks[inp.dataset.cosFile].photos, files = [...e.target.files].slice(0, 3 - arr.length);
+    for(const f of files){ try{ const url = await resizeCostumePhoto(f); const k = 'cos_' + uid(); d.newPhotos[k] = url; arr.push(k); }catch(err){ showToast('Could not read that photo'); } }
+    render(true);
+  }; });
+  if(q('cos-save')) q('cos-save').onclick = async ()=>{
+    const d = readCostumeDraft();
+    if(!d.name){ showToast('Give the costume a name'); q('cos-name').focus(); return; }
+    const btn = q('cos-save'); btn.disabled = true; btn.textContent = 'Saving…';
+    try{
+      const all = LOOKS.flatMap(([k])=>d.looks[k].photos);
+      for(const k of Object.keys(d.newPhotos)){ if(all.includes(k)){ await fsDb.collection('photos').doc(k).set({ data: d.newPhotos[k], kind: 'costume', updatedAt: new Date().toISOString() }); photos[k] = d.newPhotos[k]; } }
+    }catch(err){ btn.disabled = false; btn.textContent = 'Try again'; showToast('Photo upload failed — check your internet'); return; }
+    d.removed.forEach(k=>{ try{ fsDb.collection('photos').doc(k).delete().catch(()=>{}); }catch(e){} delete photos[k]; });
+    const rec = { name: d.name.slice(0,60), category: d.category || 'Other', colors: d.colors, desc: d.desc || '', looks: { ladies: { photos: d.looks.ladies.photos, note: (d.looks.ladies.note||'').slice(0,200) }, gents: { photos: d.looks.gents.photos, note: (d.looks.gents.note||'').slice(0,200) } }, updatedAt: Date.now() };
+    let id = costumeEditId;
+    if(id === 'new'){ id = uid(); costumes().push({ id, ...rec, createdAt: Date.now(), createdBy: loggedInMember.id }); }
+    else Object.assign(costumeById(id), rec);
+    costumeEditId = null; costumeDraft = null; costumeViewId = id; costumeSlide = 0; costumeLook = null;
+    saveData(); render(); showToast('Costume saved');
+  };
+}
+
 function renderEvents(){
   const admin = isAdmin();
   const today = todayStr();
@@ -5199,6 +5593,7 @@ function renderEvents(){
           <input type="text" id="ee-venue" value="${ev.venue || ''}" placeholder="Venue" style="flex:1;min-width:110px;">
         </div>
         <div class="row" style="width:100%;"><textarea id="ee-notes" style="width:100%;min-height:55px;">${ev.notes || ''}</textarea></div>
+        ${costumeFieldsHtml('ee', ev)}
         ${sectionsEditorHtml('ee', ev)}
         <div class="row"><button class="btn small" data-save-event="${ev.id}">Save</button><button class="btn ghost small" data-cancel-edit-event="1">Cancel</button></div>
       ` : '';
@@ -5281,7 +5676,7 @@ function renderEvents(){
         <div class="song-head" data-toggle-event="${ev.id}">
           <div style="min-width:0;">
             <div class="song-title">${idx+1}. ${ev.title} <span class="tag ${tagClass(ev.type)}" style="margin-left:4px;">${ev.type}</span></div>
-            <div class="song-cat">${fmtDate(ev.date)}${ev.time ? ' · ' + ev.time : ''}${ev.venue ? ' · ' + ev.venue : ''} · <span style="color:${info.color};font-weight:700;">${info.label}</span></div>
+            <div class="song-cat">${fmtDate(ev.date)}${ev.time ? ' · ' + ev.time : ''}${ev.venue ? ' · ' + ev.venue : ''} · <span style="color:${info.color};font-weight:700;">${info.label}</span>${ev.costumeId && costumeById(ev.costumeId) ? ` · <span class="ev-cos-chip">👔 ${escapeHtml(costumeById(ev.costumeId).name)}</span>` : ''}</div>
           </div>
           <svg class="song-chevron" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
         </div>
@@ -5292,6 +5687,7 @@ function renderEvents(){
               ${plannerHtml}
               ${attendanceHtml}
               ${ev.notes ? `<p class="desc" style="margin-bottom:12px;">${ev.notes}</p>` : ''}
+              ${dressCodeHtml(ev)}
               ${eventSectionChips(ev)}
               ${songsHtml}
               ${admin ? addSongFormHtml(ev) : ''}
@@ -5316,6 +5712,7 @@ function renderEvents(){
         <input type="text" id="ev-venue" placeholder="Venue (optional)" style="flex:1;min-width:120px;">
       </div>
       <div class="row" style="width:100%;"><textarea id="ev-notes" placeholder="General notes for this event (optional)" style="width:100%;min-height:55px;"></textarea></div>
+      ${costumeFieldsHtml('ev', null)}
       ${sectionsEditorHtml('ev', null)}
       <button class="btn" id="add-event">Add event</button>
     </div>` : '';
@@ -5726,6 +6123,7 @@ function attachHandlers(){
 
   document.querySelectorAll('[data-tab-jump]').forEach(el=>{ el.onclick = ()=> jumpTo(el.dataset.tabJump); });
   bindHoliday();
+  bindCostumes();
   const bannerStart = document.getElementById('banner-start');
   if(bannerStart) bannerStart.onclick = ()=> jumpTo('mahudhurio');
   const bannerRatiba = document.getElementById('banner-ratiba');
@@ -6003,7 +6401,9 @@ function attachHandlers(){
       type: document.getElementById('ev-type').value,
       notes: document.getElementById('ev-notes').value.trim(),
       sections: readSections('ev') || [],
-      songs: []
+      songs: [],
+      ...(document.getElementById('ev-costume').value ? { costumeId: document.getElementById('ev-costume').value } : {}),
+      ...(document.getElementById('ev-dress').value.trim() ? { dressNote: document.getElementById('ev-dress').value.trim() } : {})
     });
     saveData(); render();
     { const ne = data.events[data.events.length - 1]; authorPreview({ id: 'pv-e', kind: 'ann', title: '🎉 New event: ' + ne.title, body: [ne.date, ne.time, ne.venue].filter(Boolean).join(' · '), tab: 'events' }); }
@@ -6040,6 +6440,7 @@ function attachHandlers(){
       ev.time = document.getElementById('ee-time').value;
       ev.venue = document.getElementById('ee-venue').value.trim();
       ev.notes = document.getElementById('ee-notes').value.trim();
+      { const cv = document.getElementById('ee-costume').value, dn = document.getElementById('ee-dress').value.trim(); if(cv) ev.costumeId = cv; else delete ev.costumeId; if(dn) ev.dressNote = dn; else delete ev.dressNote; }
       if(JSON.stringify([ev.title, ev.date, ev.time||'', ev.venue||'']) !== before){ ev.updatedAt = Date.now(); ev.updatedBy = loggedInMember.id; setTimeout(()=>authorPreview({ id: 'pv-eu', kind: 'change', title: '🔁 Event updated: ' + ev.title, body: [ev.date && fmtDayDate(ev.date), ev.time, ev.venue].filter(Boolean).join(' · '), tab: 'events' }), 50); }
       const secs = readSections('ee'); if(secs){ ev.sections = secs; const names = secs.map(x=>x.name); ev.songs.forEach(sg=>{ if(sg.section && !names.includes(sg.section)) sg.section = ''; }); normalizeEventSongs(ev); }
       editingEventId = null;
