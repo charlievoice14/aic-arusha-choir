@@ -5390,7 +5390,9 @@ function renderCostumes(){
       </div>`; }).join('')}</div>` : '';
   const cats = ['All', ...COS_CATS.filter(k=>costumes().some(c=>(c.category||'Other')===k))];
   if(!cats.includes(costumeCat)) costumeCat = 'All';
-  const list = costumes().filter(c=>costumeCat==='All' || (c.category||'Other')===costumeCat);
+  // wardrobe order: next one to be worn first (by date & time); costumes not coming up go last, most recently worn first
+  const order = c=>{ const nx = cosNext(c); if(nx) return '0 ' + slotKey(nx); const pastAll = cosEvents(c); const last = pastAll[pastAll.length - 1]; return last ? '1 ' + (99999999 - +last.ev.date.replace(/-/g,'')) : '2 ' + (c.name || ''); };
+  const list = costumes().filter(c=>costumeCat==='All' || (c.category||'Other')===costumeCat).sort((a,b)=>order(a).localeCompare(order(b)));
   const card = c=>{ const nx = cosNext(c), n = cosEvents(c).length; return `
     <div class="cos-card" data-open-costume="${c.id}" role="button" tabindex="0">
       <div class="cos-card-img">${hasLook(c,'ladies') && hasLook(c,'gents') && cosPhoto(c,0,'ladies') && cosPhoto(c,0,'gents') && cosPhoto(c,0,'ladies') !== cosPhoto(c,0,'gents')
