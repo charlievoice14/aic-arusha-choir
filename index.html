@@ -150,6 +150,28 @@ input,textarea,select{ font-size:16px !important; }
   .banner .meta span{display:flex;align-items:center;gap:5px;}
   .banner .meta svg{width:14px;height:14px;stroke:var(--hero-tint);}
   .banner-btns{display:flex;gap:8px;flex-wrap:wrap;position:relative;z-index:1;}
+  .hol-hero{position:relative;overflow:hidden;border-radius:var(--radius);padding:30px 20px 24px;text-align:center;color:#fff;background:radial-gradient(120% 80% at 50% 0%,rgba(255,255,255,.16),transparent 60%),linear-gradient(150deg,var(--ha),var(--hb));border:1px solid color-mix(in srgb,var(--hg) 45%,transparent);box-shadow:0 14px 40px -18px var(--ha)}
+  .hol-hero.hol-compact{padding:20px 14px 16px;margin-top:10px}
+  .hol-eyebrow{position:relative;z-index:1;display:inline-block;font-size:12px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--hg);background:rgba(0,0,0,.22);padding:5px 12px;border-radius:20px}
+  .hol-title{position:relative;z-index:1;font-family:var(--f);font-size:clamp(26px,8vw,40px);line-height:1.08;font-weight:800;letter-spacing:.5px;margin:14px 0 10px;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.18),0 0 26px color-mix(in srgb,var(--hg) 55%,transparent);background:linear-gradient(180deg,#fff 30%,var(--hg));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:holGlow 3.2s ease-in-out infinite}
+  .hol-compact .hol-title{font-size:clamp(20px,6vw,28px)}
+  .hol-msg{position:relative;z-index:1;font-size:14.5px;line-height:1.5;color:rgba(255,255,255,.9);margin:0 auto 12px;max-width:460px}
+  .hol-chip{position:relative;z-index:1;display:inline-block;font-size:12.5px;color:#fff;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);padding:7px 12px;border-radius:12px}
+  .hol-chip b{color:var(--hg)}
+  .hol-hero .banner-btns{justify-content:center}
+  .hol-snow{position:absolute;inset:0;pointer-events:none}
+  .hol-snow i{position:absolute;top:-10px;left:var(--x);width:var(--w);height:var(--w);border-radius:50%;background:rgba(255,255,255,.85);opacity:.75;animation:holFall var(--d) linear var(--l) infinite}
+  @keyframes holFall{to{transform:translate(18px,340px)}}
+  @keyframes holGlow{50%{filter:brightness(1.15)}}
+  @media (prefers-reduced-motion:reduce){.hol-snow i,.hol-title{animation:none}}
+  .hol-soon{display:flex;gap:10px;align-items:flex-start;font-size:13.5px;line-height:1.45;border-left:4px solid #F5C451;margin-bottom:14px}
+  .hol-form{margin-top:12px;display:flex;flex-direction:column;gap:6px}
+  .hol-form .fl{font-size:12px;font-weight:600;color:var(--text-soft);margin-top:6px}
+  .hol-form input,.hol-form textarea{width:100%}
+  .hol-themes{display:flex;gap:8px;flex-wrap:wrap}
+  .hol-th{border:2px solid transparent;color:#fff;background:linear-gradient(135deg,var(--ha),var(--hb));padding:8px 12px;border-radius:12px;font-size:13px;font-weight:600;cursor:pointer}
+  .hol-th.on{border-color:#F5C451;box-shadow:0 0 0 2px rgba(245,196,81,.25)}
+  .tag.paused{background:rgba(245,196,81,.18);color:#C98A00}
   .bbtn{border:none;border-radius:10px;padding:10px 16px;font-size:13px;font-weight:700;cursor:pointer;font-family:var(--f);display:flex;align-items:center;gap:6px;transition:transform .15s, opacity .15s;}
   .bbtn:active{transform:scale(0.96);}
   .bbtn.solid{background:#fff;color:var(--primary-dark);}
@@ -2021,6 +2043,10 @@ function renderHome(){
       </div>`;
   }
 
+  if(holidayOn(todayStr())) bannerHtml = holidayHeroHtml(false);
+  else if(holidayUpcoming()) bannerHtml = `<div class="card hol-soon">${holTheme(holiday()).icon} <span>Holiday break starts <b>${fmtDayDate(holiday().from)}</b>. Rehearsals and services pause from then${holiday().resume ? ' until ' + fmtDayDate(holiday().resume) : ''}.</span></div>` + bannerHtml;
+  setTimeout(maybeHolidayPopup, 700);
+
   let personalCard = '';
   if(!isAdmin()){
     const ms = memberStats(loggedInMember.id);
@@ -2225,6 +2251,7 @@ function scheduleRow(ev){
     when = `Every ${ev.day}`;
     chip = '<span class="tag weekly">Weekly</span>';
   }
+  if(ev.date ? (ev.date >= today && holidayOn(ev.date)) : holidayOn(today)) chip += '<span class="tag paused">Paused</span>';
   const nSess = schedSessions(ev.id).length;
   return `
     <div class="sch-row">
@@ -2258,6 +2285,8 @@ function renderRatiba(){
       ${list.length ? list.map(scheduleRow).join('') : `<div class="empty">${empty}</div>`}
     </div>`;
   return `
+    ${holidayOn(today) && !admin ? holidayHeroHtml(true) : ''}
+    ${holidayAdminCard()}
     ${scheduleFormHtml()}
     ${section('Weekly schedule', admin ? 'Repeats every week. Each one gets its own QR check-in automatically.' : 'Rehearsals and services that happen every week.', weekly, 'No weekly items yet.')}
     ${section('Upcoming dates', 'Rehearsals and services on a specific date.', upcoming, 'Nothing planned on a specific date.')}
@@ -2696,7 +2725,128 @@ function codeFor(seed){
   for(let r=0;r<6;r++){ for(let i=0;i<seed.length;i++){ h ^= seed.charCodeAt(i) + r*31; h = Math.imul(h, 16777619) >>> 0; } out += chars[h % chars.length]; }
   return out;
 }
+/* ---------- Holiday break: admin suspends every rehearsal / service with a big seasonal title ---------- */
+const HOL_THEMES = {
+  christmas: { icon: '🎄', name: 'Christmas', a: '#7A1022', b: '#0F4D2E', gold: '#F5C451' },
+  newyear:   { icon: '✨', name: 'New Year',  a: '#1B1446', b: '#3B1F6B', gold: '#F5C451' },
+  easter:    { icon: '🌿', name: 'Easter',    a: '#4A2F6B', b: '#1F5A4A', gold: '#F7D774' },
+  plain:     { icon: '🕊️', name: 'Plain',     a: 'var(--hero-a)', b: 'var(--hero-b)', gold: '#F5B942' }
+};
+function holiday(){ return (data.settings && data.settings.holiday) || null; }
+function holidayOn(dateStr){
+  const h = holiday(); if(!h || !h.on) return false;
+  return dateStr >= (h.from || '') && (!h.resume || dateStr < h.resume);
+}
+function holidayUpcoming(){ const h = holiday(); return !!(h && h.on && h.from && h.from > todayStr() && (!h.resume || h.resume > h.from)); }
+function holTheme(h){ return HOL_THEMES[(h && h.theme) || 'christmas'] || HOL_THEMES.christmas; }
+function holSnow(){ let o = ''; for(let i=0;i<18;i++) o += `<i style="--x:${(i*53)%100}%;--d:${6 + (i*7)%6}s;--w:${(i%3)+3}px;--l:-${(i*1.3).toFixed(1)}s"></i>`; return `<div class="hol-snow" aria-hidden="true">${o}</div>`; }
+function holidayHeroHtml(compact){
+  const h = holiday(); if(!h) return ''; const th = holTheme(h);
+  const until = h.resume ? `Rehearsals and services resume on <b>${fmtDayDate(h.resume)}</b>` : 'Rehearsals and services are paused until further notice';
+  return `
+    <div class="hol-hero${compact ? ' hol-compact' : ''}" style="--ha:${th.a};--hb:${th.b};--hg:${th.gold}">
+      ${holSnow()}
+      <div class="hol-eyebrow">${th.icon} Holiday break</div>
+      <h1 class="hol-title">${escapeHtml(h.title || 'Happy holidays')}</h1>
+      ${h.message ? `<p class="hol-msg">${escapeHtml(h.message)}</p>` : ''}
+      <div class="hol-chip">⏸ ${until}</div>
+      ${isAdmin() && !compact ? `<div class="banner-btns" style="margin-top:14px"><button class="bbtn solid" id="hol-resume">Resume schedules now</button><button class="bbtn outline" data-tab-jump="ratiba">Edit</button></div>` : ''}
+    </div>`;
+}
+let holDraft = null;
+function holidayAdminCard(){
+  if(!isAdmin()) return '';
+  const h = holiday(), today = todayStr();
+  if(h && h.on && (holidayOn(today) || holidayUpcoming())){
+    const th = holTheme(h);
+    return `<div class="card hol-admin">
+      <h2>${th.icon} Holiday break is ${holidayOn(today) ? 'on' : 'set'}</h2>
+      <p class="desc">${holidayOn(today) ? 'All rehearsals and services are suspended' : 'All rehearsals and services will be suspended from <b>' + fmtDayDate(h.from) + '</b>'}${h.resume ? ' until <b>' + fmtDayDate(h.resume) + '</b>, then they come back by themselves.' : '. They stay paused until you resume them.'} No check-ins, reminders or absences are recorded while paused.</p>
+      ${holidayHeroHtml(true)}
+      <div class="row" style="margin-top:12px;gap:8px;flex-wrap:wrap">
+        <button class="btn primary" id="hol-resume">Resume schedules now</button>
+        <button class="btn ghost" id="hol-edit">Edit title or dates</button>
+      </div>
+      ${holDraft ? holidayFormHtml() : ''}
+    </div>`;
+  }
+  return `<div class="card hol-admin">
+    <h2>🎄 Holiday break</h2>
+    <p class="desc">Going on a break? Suspend every rehearsal and service at once and show a big seasonal title on everyone's Home screen. Your schedule stays saved, and you can resume it any time.</p>
+    ${holDraft ? holidayFormHtml() : `<button class="btn primary" id="hol-open">Set up a holiday break</button>`}
+  </div>`;
+}
+function holidayFormHtml(){
+  const d = holDraft || {};
+  return `<div class="hol-form">
+    <label class="fl">Big title</label>
+    <input type="text" id="hol-title" maxlength="80" value="${escapeHtml(d.title || '')}" placeholder="MERRY CHRISTMAS AND HAPPY NEW YEAR">
+    <label class="fl">Message (optional)</label>
+    <textarea id="hol-msg" rows="2" maxlength="300" placeholder="Thank you for a blessed year of ministry. Enjoy the holidays with your families!">${escapeHtml(d.message || '')}</textarea>
+    <div class="row" style="gap:10px;flex-wrap:wrap">
+      <div style="flex:1;min-width:140px"><label class="fl">Pause from</label><input type="date" id="hol-from" value="${d.from || todayStr()}"></div>
+      <div style="flex:1;min-width:140px"><label class="fl">Resume on (optional)</label><input type="date" id="hol-resume-date" value="${d.resume || ''}"></div>
+    </div>
+    <label class="fl">Look</label>
+    <div class="hol-themes">${Object.entries(HOL_THEMES).map(([k,t])=>`<button type="button" class="hol-th${(d.theme||'christmas')===k ? ' on' : ''}" data-hol-theme="${k}" style="--ha:${t.a};--hb:${t.b}">${t.icon} ${t.name}</button>`).join('')}</div>
+    <p class="desc" style="margin-top:8px">Leave "Resume on" empty to keep everything paused until you tap Resume.</p>
+    <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap">
+      <button class="btn primary" id="hol-save">${holiday() && holiday().on && (holidayOn(todayStr()) || holidayUpcoming()) ? 'Save changes' : 'Suspend all schedules'}</button>
+      <button class="btn ghost" id="hol-cancel">Cancel</button>
+    </div>
+  </div>`;
+}
+function readHolDraft(){
+  const v = id=>{ const el = document.getElementById(id); return el ? el.value.trim() : ''; };
+  if(!holDraft) holDraft = {};
+  if(document.getElementById('hol-title')) Object.assign(holDraft, { title: v('hol-title'), message: v('hol-msg'), from: v('hol-from'), resume: v('hol-resume-date') });
+  return holDraft;
+}
+function bindHoliday(){
+  const q = id=>document.getElementById(id);
+  if(q('hol-open')) q('hol-open').onclick = ()=>{ holDraft = { title: 'MERRY CHRISTMAS AND HAPPY NEW YEAR', message: '', from: todayStr(), resume: '', theme: 'christmas' }; render(true); };
+  if(q('hol-edit')) q('hol-edit').onclick = ()=>{ const h = holiday(); holDraft = { title: h.title, message: h.message || '', from: h.from, resume: h.resume || '', theme: h.theme || 'christmas' }; render(true); };
+  if(q('hol-cancel')) q('hol-cancel').onclick = ()=>{ holDraft = null; render(true); };
+  document.querySelectorAll('[data-hol-theme]').forEach(b=>{ b.onclick = ()=>{ readHolDraft().theme = b.dataset.holTheme; render(true); }; });
+  if(q('hol-save')) q('hol-save').onclick = ()=>{
+    const d = readHolDraft();
+    if(!d.title){ showToast('Write the big title first'); return; }
+    if(!d.from) d.from = todayStr();
+    if(d.resume && d.resume <= d.from){ showToast('"Resume on" must be after "Pause from"'); return; }
+    const cur = holiday(), editing = cur && cur.on && (holidayOn(todayStr()) || holidayUpcoming());
+    const save = ()=>{
+      const h = editing ? { ...cur } : { id: uid(), on: true, at: Date.now(), byMemberId: loggedInMember && loggedInMember.id, by: loggedInMember && loggedInMember.name };
+      Object.assign(h, { title: d.title.slice(0, 80), message: d.message.slice(0, 300), from: d.from, resume: d.resume || '', theme: d.theme || 'christmas', resumedAt: null, resumedBy: null });
+      data.settings = { ...(data.settings || {}), holiday: h };
+      holDraft = null; saveData(); render(true);
+      showToast(editing ? 'Holiday break updated' : 'All schedules suspended');
+      if(!editing && holidayOn(todayStr())){ lsSet(HOL_SEEN_KEY, h.id); queueBigAlerts([Object.assign(holidayAlertCard(h), { preview: 'Everyone sees this on their phone' })]); }
+    };
+    if(editing) save();
+    else showConfirmModal(`Suspend all rehearsals and services${d.from > todayStr() ? ' from ' + fmtDayDate(d.from) : ''}${d.resume ? ' until ' + fmtDayDate(d.resume) : ' until you resume them'}? Everyone will see "${escapeHtml(d.title)}" on their Home screen.`, save);
+  };
+  document.querySelectorAll('#hol-resume').forEach(b=>{ b.onclick = ()=>{
+    showConfirmModal('Resume all rehearsals and services now? Check-ins and reminders start again from the normal schedule.', ()=>{
+      const h = holiday(); if(!h) return;
+      data.settings = { ...(data.settings || {}), holiday: { ...h, on: false, resumedAt: Date.now(), resumedBy: loggedInMember && loggedInMember.id } };
+      holDraft = null; saveData(); render(true); showToast('Schedules resumed');
+    });
+  }; });
+}
+const HOL_SEEN_KEY = 'choir_holiday_seen';
+function holidayAlertCard(h){
+  const th = holTheme(h);
+  return { id: 'hol:' + h.id, kind: 'holiday', at: h.at || Date.now(), title: th.icon + ' ' + (h.title || 'Holiday break'),
+    body: (h.message ? h.message + '\n\n' : '') + (h.resume ? 'Rehearsals and services resume on ' + fmtDayDate(h.resume) + '.' : 'Rehearsals and services are paused until further notice.'), tab: 'home' };
+}
+function maybeHolidayPopup(){
+  const h = holiday(); if(!loggedInMember || !h || !holidayOn(todayStr())) return;
+  if(lsGet(HOL_SEEN_KEY) === h.id) return;
+  lsSet(HOL_SEEN_KEY, h.id);
+  queueBigAlerts([holidayAlertCard(h)]);
+}
 function scheduleOccursOn(ev, dateStr){
+  if(holidayOn(dateStr)) return false;
   if(ev.date) return ev.date === dateStr;
   const d = new Date(dateStr + 'T00:00:00');
   return ev.day === DAYS[(d.getDay()+6)%7];
@@ -3563,7 +3713,7 @@ const BIG_ALERT_KEY = 'choir_big_alerts', ALERT_SOUND_KEY = 'choir_alert_sound';
 function bigAlertsOn(){ return lsGet(BIG_ALERT_KEY) !== 'off'; }
 function alertSoundOn(){ return lsGet(ALERT_SOUND_KEY) !== 'off'; }
 let alertQueue = [];
-const ALERT_KIND = { al_info: ['Information','#4FC3F7'], al_important: ['Important','#F5B942'], al_urgent: ['Urgent','#EF5350'], al_good: ['Good news','#5ED6A6'], al_event: ['Event','#B39DDB'], ann: ['Announcement','#F5B942'], sched: ['Schedule','#4FC3F7'], change: ['Update','#B39DDB'], song: ['Songs','#5ED6A6'], people: ['Members','#FF9E80'], notice: ['Notice','#EF5350'] };
+const ALERT_KIND = { al_info: ['Information','#4FC3F7'], al_important: ['Important','#F5B942'], al_urgent: ['Urgent','#EF5350'], al_good: ['Good news','#5ED6A6'], al_event: ['Event','#B39DDB'], holiday: ['Season\'s greetings','#F5C451'], ann: ['Announcement','#F5B942'], sched: ['Schedule','#4FC3F7'], change: ['Update','#B39DDB'], song: ['Songs','#5ED6A6'], people: ['Members','#FF9E80'], notice: ['Notice','#EF5350'] };
 function alertChime(){
   if(!alertSoundOn()) return;
   try{
@@ -3593,7 +3743,7 @@ function showNextAlert(first){
   const icon = m ? m[1] : '🔔', title = m ? m[2] : n.title;
   const [label, color] = ALERT_KIND[n.kind] || ['Update','#F5B942'];
   const left = alertQueue.length;
-  const el = document.createElement('div'); el.id = 'big-alert'; el.className = 'big-alert' + (n.kind && n.kind.startsWith('al_') ? ' ba-big' : '');
+  const el = document.createElement('div'); el.id = 'big-alert'; el.className = 'big-alert' + (n.kind && (n.kind.startsWith('al_') || n.kind === 'holiday') ? ' ba-big' : '');
   el.innerHTML = `<div class="ba-backdrop"></div>
     <div class="ba-card" role="alertdialog" aria-modal="true" aria-labelledby="ba-title" style="--ba:${color}">
       ${n.preview ? `<div class="ba-preview">✓ ${escapeHtml(n.preview)}</div>` : ''}
@@ -4225,13 +4375,17 @@ function renderMahudhurio(){
   const todaysSessions = data.sessions.filter(s=>s.date===today);
 
   let mainHtml = '';
+  if(holidayOn(today)){
+    const h = holiday();
+    mainHtml += `<div class="card hol-soon">${holTheme(h).icon} <span><b>Holiday break.</b> No check-ins ${h.resume ? 'until ' + fmtDayDate(h.resume) : 'until schedules resume'}. Nobody is marked absent during the break.</span></div>`;
+  }
 
   if(isAdmin()){
-    mainHtml = renderAdminAttendance(today, todaysSessions);
+    mainHtml += renderAdminAttendance(today, todaysSessions);
   } else if(isLeaderUser()){
-    mainHtml = renderMemberAttendance(today, todaysSessions) + `<h3 class="sec-title">Leader view <span class="ro-chip">View only</span></h3>` + renderAdminAttendance(today, todaysSessions, true);
+    mainHtml += renderMemberAttendance(today, todaysSessions) + `<h3 class="sec-title">Leader view <span class="ro-chip">View only</span></h3>` + renderAdminAttendance(today, todaysSessions, true);
   } else {
-    mainHtml = renderMemberAttendance(today, todaysSessions);
+    mainHtml += renderMemberAttendance(today, todaysSessions);
   }
   return mainHtml;
 }
@@ -5571,6 +5725,7 @@ function attachHandlers(){
   };
 
   document.querySelectorAll('[data-tab-jump]').forEach(el=>{ el.onclick = ()=> jumpTo(el.dataset.tabJump); });
+  bindHoliday();
   const bannerStart = document.getElementById('banner-start');
   if(bannerStart) bannerStart.onclick = ()=> jumpTo('mahudhurio');
   const bannerRatiba = document.getElementById('banner-ratiba');
