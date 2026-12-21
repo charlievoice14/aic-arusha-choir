@@ -5305,7 +5305,14 @@ function slotsOf(ev){
   eventSections(ev).forEach(sc=>{ if(sc.costumeId && costumeById(sc.costumeId)) out.push({ ev, sec: sc, cid: sc.costumeId }); });
   return out;
 }
-function slotKey(x){ return x.ev.date + ' ' + ((x.sec && x.sec.time) || (!x.sec && x.ev.time) || (x.sec ? '99:' + x.sec.name : '00:00')); }
+const SEC_DEFAULT_TIME = { morning: '08:00', afternoon: '13:00', evening: '17:00', night: '20:00' };
+/* sort key: date, then the session's time; a session with no time set uses its usual time (Morning before Evening) */
+function slotKey(x){
+  let t = x.sec ? (x.sec.time || '') : (x.ev.time || '');
+  if(x.sec && !t){ const k = Object.keys(SEC_DEFAULT_TIME).find(w=>x.sec.name.toLowerCase().includes(w)); t = k ? SEC_DEFAULT_TIME[k] : ''; }
+  if(x.sec && !t){ const i = eventSections(x.ev).indexOf(x.sec); t = '12:' + String(Math.max(0, i)).padStart(2, '0'); }
+  return x.ev.date + ' ' + (t || '00:00');
+}
 function allSlots(){ return data.events.flatMap(slotsOf).sort((a,b)=>slotKey(a).localeCompare(slotKey(b))); }
 function slotLabel(x){ return x.sec ? x.sec.name + (x.sec.time ? ' · ' + x.sec.time : '') : (eventSections(x.ev).some(sc=>sc.costumeId) ? 'Rest of the day' : ''); }
 function cosEvents(c){ return allSlots().filter(x=>x.cid === c.id); }
