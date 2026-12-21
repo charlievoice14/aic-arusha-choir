@@ -295,6 +295,27 @@ input,textarea,select{ font-size:16px !important; }
   .hol-th{border:2px solid transparent;color:#fff;background:linear-gradient(135deg,var(--ha),var(--hb));padding:8px 12px;border-radius:12px;font-size:13px;font-weight:600;cursor:pointer}
   .hol-th.on{border-color:#F5C451;box-shadow:0 0 0 2px rgba(245,196,81,.25)}
   .ev-cos-chip{font-weight:600;color:var(--primary)}
+
+  /* costume photos: always show the whole picture */
+  .cos-gallery{max-width:520px;margin-left:auto;margin-right:auto}
+  .cos-slides{max-height:none}
+  .cos-slide{background:var(--card2);display:flex;align-items:center;justify-content:center}
+  .cos-slide img{object-fit:contain}
+  .cos-card-img>img,.cos-mini-img img,.cos-thumbs img,.cos-dress-img img,.cos-up-it img{object-fit:contain;background:var(--card2)}
+  .cos-split img{object-fit:cover;object-position:50% 20%}
+  .cos-hero-img img{object-fit:contain;object-position:right center}
+  .cos-thumbs{justify-content:center}
+  @media (min-width:900px){
+    .cos-detail{display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:28px;align-items:start}
+    .cos-detail .cos-gallery{max-width:none;margin:0 0 10px}
+    .cos-dl{position:sticky;top:12px}
+    .cos-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+    .cos-hero{min-height:300px}
+    .cos-hero-img{flex:0 0 42%}
+  }
+  .cos-sess{color:var(--text)}
+  .cos-sess-chip{display:inline-block;font-size:11px;font-weight:700;color:var(--primary);background:color-mix(in srgb,var(--primary) 16%,transparent);padding:2px 8px;border-radius:8px;margin-left:4px;vertical-align:2px}
+  .sec-opt select.sec-cos{grid-column:1 / -1;width:100%;min-width:0;padding:5px 8px;font-size:12.5px;background:var(--card2);border:1px solid var(--border);border-radius:8px;color:var(--text)}
   .tag.paused{background:rgba(245,196,81,.18);color:#C98A00}
   .bbtn{border:none;border-radius:10px;padding:10px 16px;font-size:13px;font-weight:700;cursor:pointer;font-family:var(--f);display:flex;align-items:center;gap:6px;transition:transform .15s, opacity .15s;}
   .bbtn:active{transform:scale(0.96);}
@@ -3511,12 +3532,16 @@ function normalizeEventSongs(ev){
   const rank = (s)=>{ const i = names.indexOf(s.section); return i < 0 ? names.length : i; };
   ev.songs = ev.songs.map((s,i)=>({ s, i })).sort((a,b)=> rank(a.s) - rank(b.s) || a.i - b.i).map(x=>x.s);
 }
+function secCostumeSel(n, cur){
+  const list = (data.costumes || []); if(!list.length) return '';
+  return `<select class="sec-cos" data-sec-cos="${escapeHtml(n)}" aria-label="Costume for ${escapeHtml(n)}"><option value="">👔 Costume…</option>${list.map(c=>`<option value="${c.id}" ${c.id===cur ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}</select>`;
+}
 function sectionsEditorHtml(prefix, ev){
   const cur = eventSections(ev);
   const names = [...SECTION_PRESETS, ...cur.map(s=>s.name).filter(n=>!SECTION_PRESETS.includes(n))];
   const row = (n)=>{
     const s = cur.find(x=>x.name===n);
-    return `<label class="sec-opt ${s ? 'on' : ''}"><input type="checkbox" data-sec-name="${escapeHtml(n)}" ${s ? 'checked' : ''}><span>${escapeHtml(n)}</span><input type="time" data-sec-time="${escapeHtml(n)}" value="${s && s.time ? s.time : ''}" aria-label="${escapeHtml(n)} start time"></label>`;
+    return `<label class="sec-opt ${s ? 'on' : ''}"><input type="checkbox" data-sec-name="${escapeHtml(n)}" ${s ? 'checked' : ''}><span>${escapeHtml(n)}</span><input type="time" data-sec-time="${escapeHtml(n)}" value="${s && s.time ? s.time : ''}" aria-label="${escapeHtml(n)} start time">${secCostumeSel(n, s && s.costumeId)}</label>`;
   };
   return `
     <div class="sec-editor" id="${prefix}-sections">
@@ -3532,7 +3557,8 @@ function readSections(prefix){
   const box = document.getElementById(prefix + '-sections'); if(!box) return null;
   return [...box.querySelectorAll('[data-sec-name]')].filter(c=>c.checked).map(c=>{
     const t = box.querySelector(`[data-sec-time="${CSS.escape(c.dataset.secName)}"]`);
-    return { name: c.dataset.secName, time: t ? t.value : '' };
+    const cs = box.querySelector(`[data-sec-cos="${CSS.escape(c.dataset.secName)}"]`);
+    return { name: c.dataset.secName, time: t ? t.value : '', ...(cs && cs.value ? { costumeId: cs.value } : {}) };
   });
 }
 function sectionSelectHtml(ev, id, cur){
@@ -3547,6 +3573,9 @@ function attachV12Handlers(){
   document.querySelectorAll('.sec-opt input[type=checkbox]').forEach(c=>{
     c.onchange = ()=> c.closest('.sec-opt').classList.toggle('on', c.checked);
   });
+  document.querySelectorAll('.sec-opt select.sec-cos').forEach(t=>{
+    t.addEventListener('change', ()=>{ const c = t.closest('.sec-opt').querySelector('input[type=checkbox]'); if(t.value && !c.checked){ c.checked = true; c.closest('.sec-opt').classList.add('on'); } });
+  });
   document.querySelectorAll('.sec-opt input[type=time]').forEach(t=>{
     t.addEventListener('input', ()=>{ const c = t.closest('.sec-opt').querySelector('input[type=checkbox]'); if(t.value && !c.checked){ c.checked = true; c.closest('.sec-opt').classList.add('on'); } });
   });
@@ -3558,7 +3587,7 @@ function attachV12Handlers(){
       const list = document.querySelector('#' + prefix + '-sections .sec-list');
       if([...list.querySelectorAll('[data-sec-name]')].some(c=>c.dataset.secName.toLowerCase() === name.toLowerCase())){ inp.value=''; return; }
       const lab = document.createElement('label'); lab.className = 'sec-opt on';
-      lab.innerHTML = `<input type="checkbox" data-sec-name="${escapeHtml(name)}" checked><span>${escapeHtml(name)}</span><input type="time" data-sec-time="${escapeHtml(name)}">`;
+      lab.innerHTML = `<input type="checkbox" data-sec-name="${escapeHtml(name)}" checked><span>${escapeHtml(name)}</span><input type="time" data-sec-time="${escapeHtml(name)}">${secCostumeSel(name, '')}`;
       list.appendChild(lab); inp.value = '';
       attachV12Handlers();
     };
@@ -5265,8 +5294,18 @@ function hasLook(c, w){ const l = look(c, w); return !!((l.photos||[]).length ||
 function pickLook(c, w){ w = w || myLook() || 'ladies'; return hasLook(c, w) || !hasLook(c, w === 'ladies' ? 'gents' : 'ladies') ? w : (w === 'ladies' ? 'gents' : 'ladies'); }
 function photoSrc(k){ return k ? (photos[k] || (costumeDraft && costumeDraft.newPhotos && costumeDraft.newPhotos[k]) || '') : ''; }
 function cosPhoto(c, i, w){ const l = look(c, pickLook(c, w)); return photoSrc((l.photos||[])[i || 0]); }
-function cosEvents(c){ return data.events.filter(e=>e.costumeId === c.id).sort((a,b)=>(a.date + (a.time||'')).localeCompare(b.date + (b.time||''))); }
-function cosNext(c){ const t = todayStr(); return cosEvents(c).find(e=>e.date >= t) || null; }
+/* A "slot" = one costume worn at one event, either for the whole event or for one session (Morning, Evening…) */
+function slotsOf(ev){
+  const out = [];
+  if(ev.costumeId && costumeById(ev.costumeId)) out.push({ ev, sec: null, cid: ev.costumeId });
+  eventSections(ev).forEach(sc=>{ if(sc.costumeId && costumeById(sc.costumeId)) out.push({ ev, sec: sc, cid: sc.costumeId }); });
+  return out;
+}
+function slotKey(x){ return x.ev.date + ' ' + ((x.sec && x.sec.time) || (!x.sec && x.ev.time) || (x.sec ? '99:' + x.sec.name : '00:00')); }
+function allSlots(){ return data.events.flatMap(slotsOf).sort((a,b)=>slotKey(a).localeCompare(slotKey(b))); }
+function slotLabel(x){ return x.sec ? x.sec.name + (x.sec.time ? ' · ' + x.sec.time : '') : (eventSections(x.ev).some(sc=>sc.costumeId) ? 'Rest of the day' : ''); }
+function cosEvents(c){ return allSlots().filter(x=>x.cid === c.id); }
+function cosNext(c){ const t = todayStr(); return cosEvents(c).find(x=>x.ev.date >= t) || null; }
 function daysUntil(ds){ return Math.round((new Date(ds + 'T00:00:00') - new Date(todayStr() + 'T00:00:00')) / 86400000); }
 function whenLbl(ds){ const d = daysUntil(ds); return d < 0 ? 'Past' : d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : `In ${d} days`; }
 function cosSwatches(c, big){ return (c.colors||[]).length ? `<span class="cos-sw${big ? ' big' : ''}">${c.colors.map(n=>`<i style="--c:${cosColorHex(n)}" title="${escapeHtml(n)}"></i>`).join('')}</span>` : ''; }
@@ -5278,32 +5317,36 @@ function cosImg(c, i, w, cls){ const p = cosPhoto(c, i, w); return p ? `<img cla
 function dateBlock(ds){ const d = new Date(ds + 'T00:00:00'); return `<div class="cos-dblock"><b>${d.getDate()}</b><span>${d.toLocaleDateString('en-GB',{month:'short'})}</span></div>`; }
 
 /* Small "dress code" strip shown inside an event and on Home */
-function dressCodeHtml(ev, home){
-  const c = ev && ev.costumeId ? costumeById(ev.costumeId) : null;
-  if(!c && !(ev && ev.dressNote)) return '';
+function dressStrip(ev, c, label, home, note){
   return `<div class="cos-dress${home ? ' home' : ''}" ${c ? `data-open-costume="${c.id}"` : ''} role="button" tabindex="0">
     <div class="cos-dress-img">${c ? cosImg(c, 0, myLook()) : '<div class="cos-ph"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M22 8l10 6 10-6 14 8-5 12-6-3v31H19V25l-6 3-5-12z"/></svg></div>'}</div>
     <div class="cos-dress-txt">
-      <div class="cos-eyebrow">${home ? 'What to wear · ' + whenLbl(ev.date) : 'Dress code'}</div>
+      <div class="cos-eyebrow">${home ? 'What to wear · ' + whenLbl(ev.date) : 'Dress code'}${label ? ` · <span class="cos-sess">${escapeHtml(label)}</span>` : ''}</div>
       <b>${c ? escapeHtml(c.name) : 'See note'}</b>
       ${home ? `<span>${escapeHtml(ev.title)} · ${fmtDayDate(ev.date)}</span>` : ''}
       ${c && look(c, pickLook(c)).note ? `<span class="cos-note">${LOOKS.find(x=>x[0]===pickLook(c))[1]} ${escapeHtml(look(c, pickLook(c)).note)}</span>` : ''}
-      ${ev.dressNote ? `<span class="cos-note">${escapeHtml(ev.dressNote)}</span>` : ''}
+      ${note ? `<span class="cos-note">${escapeHtml(note)}</span>` : ''}
       ${c ? cosSwatches(c) : ''}
     </div>
     ${c ? '<span class="cos-go">›</span>' : ''}
   </div>`;
 }
+/* Dress code strips for an event: one per session costume (Morning, Evening…) */
+function dressCodeHtml(ev, home){
+  const sl = slotsOf(ev);
+  if(!sl.length) return ev && ev.dressNote ? dressStrip(ev, null, '', home, ev.dressNote) : '';
+  return sl.map((x,i)=>dressStrip(ev, costumeById(x.cid), slotLabel(x), home, i === sl.length - 1 ? ev.dressNote : '')).join('');
+}
 function homeDressHtml(){
   const t = todayStr();
-  const ev = data.events.filter(e=>e.date >= t && daysUntil(e.date) <= 14 && (e.costumeId && costumeById(e.costumeId) || e.dressNote)).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')))[0];
+  const ev = data.events.filter(e=>e.date >= t && daysUntil(e.date) <= 14 && (slotsOf(e).length || e.dressNote)).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')))[0];
   return ev ? dressCodeHtml(ev, true) : '';
 }
 function costumeSelectHtml(id, cur){
   return `<select id="${id}" style="flex:1;min-width:150px;"><option value="">No costume set</option>${costumes().map(c=>`<option value="${c.id}" ${c.id===cur ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}</select>`;
 }
 function costumeFieldsHtml(prefix, ev){
-  return `<div class="row" style="align-items:center;"><span class="cos-lbl">👔 Costume</span>${costumeSelectHtml(prefix + '-costume', ev && ev.costumeId)}</div>
+  return `<div class="row" style="align-items:center;"><span class="cos-lbl">👔 Costume${eventSections(ev).length || prefix === 'ev' ? ' (whole event)' : ''}</span>${costumeSelectHtml(prefix + '-costume', ev && ev.costumeId)}</div>
     <div class="row"><input type="text" id="${prefix}-dress" value="${escapeHtml((ev && ev.dressNote) || '')}" placeholder="Dress note (optional), e.g. ladies with white headscarf" style="flex:1;"></div>`;
 }
 
@@ -5320,14 +5363,14 @@ function renderEventsTab(){
 
 function renderCostumes(){
   const admin = isAdmin(), t = todayStr();
-  const upcoming = data.events.filter(e=>e.date >= t && e.costumeId && costumeById(e.costumeId)).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
-  const hero = upcoming[0];
-  const heroHtml = hero ? (()=>{ const c = costumeById(hero.costumeId); return `
+  const upcoming = allSlots().filter(x=>x.ev.date >= t);
+  const hs = upcoming[0], hero = hs && hs.ev;
+  const heroHtml = hero ? (()=>{ const c = costumeById(hs.cid), lb = slotLabel(hs); return `
     <div class="cos-hero" data-open-costume="${c.id}" role="button" tabindex="0">
       <div class="cos-hero-txt">
         <div class="cos-eyebrow light">Next to wear · ${whenLbl(hero.date)}</div>
         <h2>${escapeHtml(c.name)}</h2>
-        <p>${escapeHtml(hero.title)}<br>${fmtDayDate(hero.date)}${hero.time ? ' · ' + hero.time : ''}</p>
+        <p>${escapeHtml(hero.title)}${lb ? ' · <b>' + escapeHtml(lb) + '</b>' : ''}<br>${fmtDayDate(hero.date)}${!hs.sec && hero.time ? ' · ' + hero.time : ''}</p>
         ${cosSwatches(c)}
         <span class="cos-hero-btn">View costume →</span>
       </div>
@@ -5335,11 +5378,11 @@ function renderCostumes(){
     </div>`; })() : '';
   const strip = upcoming.length > 1 ? `
     <h3 class="sec-title">Coming up</h3>
-    <div class="cos-strip">${upcoming.slice(1, 12).map(e=>{ const c = costumeById(e.costumeId); return `
+    <div class="cos-strip">${upcoming.slice(1, 12).map(x=>{ const e = x.ev, c = costumeById(x.cid), lb = slotLabel(x); return `
       <div class="cos-mini" data-open-costume="${c.id}" role="button" tabindex="0">
         ${dateBlock(e.date)}
         <div class="cos-mini-img">${cosImg(c, 0)}</div>
-        <div class="cos-mini-txt"><b>${escapeHtml(c.name)}</b><span>${escapeHtml(e.title)}</span></div>
+        <div class="cos-mini-txt"><b>${escapeHtml(c.name)}</b><span>${escapeHtml(e.title)}${lb ? ' · ' + escapeHtml(lb.split(' · ')[0]) : ''}</span></div>
       </div>`; }).join('')}</div>` : '';
   const cats = ['All', ...COS_CATS.filter(k=>costumes().some(c=>(c.category||'Other')===k))];
   if(!cats.includes(costumeCat)) costumeCat = 'All';
@@ -5347,11 +5390,11 @@ function renderCostumes(){
   const card = c=>{ const nx = cosNext(c), n = cosEvents(c).length; return `
     <div class="cos-card" data-open-costume="${c.id}" role="button" tabindex="0">
       <div class="cos-card-img">${hasLook(c,'ladies') && hasLook(c,'gents') && cosPhoto(c,0,'ladies') && cosPhoto(c,0,'gents') && cosPhoto(c,0,'ladies') !== cosPhoto(c,0,'gents')
-        ? `<div class="cos-split"><div>${cosImg(c,0,'ladies')}<em>Ladies</em></div><div>${cosImg(c,0,'gents')}<em>Gents</em></div></div>` : cosImg(c, 0)}${nx ? `<span class="cos-badge">${fmtDateShort(nx.date)}</span>` : ''}</div>
+        ? `<div class="cos-split"><div>${cosImg(c,0,'ladies')}<em>Ladies</em></div><div>${cosImg(c,0,'gents')}<em>Gents</em></div></div>` : cosImg(c, 0)}${nx ? `<span class="cos-badge">${fmtDateShort(nx.ev.date)}${nx.sec ? ' · ' + escapeHtml(nx.sec.name) : ''}</span>` : ''}</div>
       <div class="cos-card-body">
         <b>${escapeHtml(c.name)}</b>
         <span class="cos-cat">${escapeHtml(c.category || 'Other')}</span>
-        <div class="cos-card-foot">${cosSwatches(c)}<span class="cos-count">${n ? n + ' event' + (n===1?'':'s') : 'Not tagged'}</span></div>
+        <div class="cos-card-foot">${cosSwatches(c)}<span class="cos-count">${n ? n + ' time' + (n===1?'':'s') : 'Not tagged'}</span></div>
       </div>
     </div>`; };
   return `
@@ -5369,23 +5412,30 @@ function renderCostumeDetail(c){
   const n = Math.max(1, (L.photos||[]).length);
   if(costumeSlide >= n) costumeSlide = 0;
   const both = hasLook(c,'ladies') && hasLook(c,'gents');
-  const evs = cosEvents(c), up = evs.filter(e=>e.date >= t), past = evs.filter(e=>e.date < t).reverse();
-  const evRow = (e, isPast)=>`
+  const evs = cosEvents(c), up = evs.filter(x=>x.ev.date >= t), past = evs.filter(x=>x.ev.date < t).reverse();
+  const evRow = (x, isPast)=>{ const e = x.ev, lb = slotLabel(x); return `
     <div class="cos-evrow${isPast ? ' past' : ''}">
       ${dateBlock(e.date)}
-      <div class="cos-evtxt"><b>${escapeHtml(e.title)}</b><span>${e.type ? escapeHtml(e.type) + ' · ' : ''}${e.time || ''}${e.venue ? ' · ' + escapeHtml(e.venue) : ''}</span>${e.dressNote ? `<span class="cos-note">${escapeHtml(e.dressNote)}</span>` : ''}</div>
+      <div class="cos-evtxt"><b>${escapeHtml(e.title)}${lb ? ` <span class="cos-sess-chip">${escapeHtml(lb)}</span>` : ''}</b><span>${e.type ? escapeHtml(e.type) + ' · ' : ''}${!x.sec && e.time ? e.time : ''}${e.venue ? ' · ' + escapeHtml(e.venue) : ''}</span>${e.dressNote ? `<span class="cos-note">${escapeHtml(e.dressNote)}</span>` : ''}</div>
       ${isPast ? '<span class="cos-when">Worn</span>' : `<span class="cos-when on">${whenLbl(e.date)}</span>`}
-      ${admin ? `<button class="cos-x" data-untag-event="${e.id}" title="Remove this costume from the event">✕</button>` : ''}
-    </div>`;
-  const taggable = data.events.filter(e=>e.date >= t && e.costumeId !== c.id).sort((a,b)=>a.date.localeCompare(b.date));
+      ${admin ? `<button class="cos-x" data-untag-event="${e.id}|${x.sec ? escapeHtml(x.sec.name) : ''}" title="Remove this costume from the event">✕</button>` : ''}
+    </div>`; };
+  const taggable = data.events.filter(e=>e.date >= t).sort((a,b)=>a.date.localeCompare(b.date)).flatMap(e=>{
+    const secs = eventSections(e), cur = (cid)=> cid && costumeById(cid) ? (cid === c.id ? ' ✓' : ' (now: ' + escapeHtml(costumeById(cid).name) + ')') : '';
+    const head = `${fmtDateShort(e.date)} · ${escapeHtml(e.title)}`;
+    return [{ v: e.id + '|', l: head + (secs.length ? ' — whole event' : '') + cur(e.costumeId), on: e.costumeId === c.id },
+            ...secs.map(sc=>({ v: e.id + '|' + escapeHtml(sc.name), l: head + ' — ' + escapeHtml(sc.name) + (sc.time ? ' ' + sc.time : '') + cur(sc.costumeId), on: sc.costumeId === c.id }))];
+  }).filter(o=>!o.on);
   return `
     <div class="cos-top"><button class="cos-ic" id="cos-back" aria-label="Back">‹</button><span>Costume</span><button class="cos-ic" id="cos-share" aria-label="Share">⤴</button></div>
+    <div class="cos-detail"><div class="cos-dl">
     <div class="cos-gallery">
       <div class="cos-slides" id="cos-slides">${Array.from({length:n}, (_,i)=>`<div class="cos-slide">${cosImg(c, i, w)}</div>`).join('')}</div>
       <div class="cos-lookseg">${LOOKS.map(([k,ic,lb])=>`<button class="${k===w ? 'on' : ''}${hasLook(c,k) ? '' : ' empty'}" data-cos-look="${k}">${ic} ${lb}</button>`).join('')}</div>
       ${n > 1 ? `<div class="cos-dots">${Array.from({length:n}, (_,i)=>`<i class="${i===costumeSlide ? 'on' : ''}"></i>`).join('')}</div>` : ''}
     </div>
     ${n > 1 ? `<div class="cos-thumbs">${(L.photos||[]).map((k,i)=>`<button class="${i===costumeSlide ? 'on' : ''}" data-cos-thumb="${i}">${cosImg(c, i, w)}</button>`).join('')}</div>` : ''}
+    </div><div class="cos-dr">
     <div class="cos-info">
       <div><h1>${escapeHtml(c.name)}</h1><span class="cos-cat">${escapeHtml(c.category || 'Other')}</span></div>
       ${(c.colors||[]).length ? `<div class="cos-colors">${c.colors.map(nm=>`<span><i style="--c:${cosColorHex(nm)}"></i>${escapeHtml(nm)}</span>`).join('')}</div>` : ''}
@@ -5397,10 +5447,12 @@ function renderCostumeDetail(c){
     <div class="card">
       <h2>Wear it on</h2>
       ${up.length ? up.map(e=>evRow(e)).join('') : '<div class="empty" style="padding:10px 0">Not tagged to any upcoming event.</div>'}
-      ${admin && taggable.length ? `<div class="row" style="margin-top:12px;"><select id="cos-tag-ev" style="flex:1;min-width:160px;"><option value="">Tag to an upcoming event…</option>${taggable.map(e=>`<option value="${e.id}">${fmtDateShort(e.date)} · ${escapeHtml(e.title)}${e.costumeId && costumeById(e.costumeId) ? ' (now: ' + escapeHtml(costumeById(e.costumeId).name) + ')' : ''}</option>`).join('')}</select><button class="btn small" id="cos-tag-btn">Tag</button></div>` : ''}
+      ${admin && taggable.length ? `<div class="row" style="margin-top:12px;"><select id="cos-tag-ev" style="flex:1;min-width:160px;"><option value="">Tag to an event or session…</option>${taggable.map(o=>`<option value="${o.v}">${o.l}</option>`).join('')}</select><button class="btn small" id="cos-tag-btn">Tag</button></div>` : ''}
       ${admin && !data.events.some(e=>e.date >= t) ? '<p class="desc" style="margin-top:8px">Add an upcoming event in the Events tab, then tag this costume to it.</p>' : ''}
+      ${admin && taggable.length ? '<p class="desc" style="margin-top:6px">Different costume in the morning and evening? Give the event Morning / Evening sections, then tag each one.</p>' : ''}
       ${past.length ? `<details class="cos-past"><summary>Worn before (${past.length})</summary>${past.map(e=>evRow(e, true)).join('')}</details>` : ''}
     </div>
+    </div></div>
     ${admin ? `<div class="row" style="gap:8px;margin-bottom:24px;"><button class="btn" id="cos-edit">Edit costume</button><button class="btn danger" id="cos-del">Delete</button></div>` : ''}`;
 }
 
@@ -5440,10 +5492,11 @@ function resizeCostumePhoto(file){
   return new Promise((resolve, reject)=>{
     const img = new Image(), url = URL.createObjectURL(file);
     img.onload = ()=>{
-      const W = 640, H = 800, c = document.createElement('canvas'); c.width = W; c.height = H;
+      // keep the whole picture (no cropping), at most 900 × 1200
+      const k = Math.min(1, 900/img.width, 1200/img.height), W = Math.round(img.width*k), H = Math.round(img.height*k);
+      const c = document.createElement('canvas'); c.width = W; c.height = H;
       const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0,0,W,H);
-      const k = Math.max(W/img.width, H/img.height), w = img.width*k, h = img.height*k;
-      g.drawImage(img, (W-w)/2, (H-h)/2, w, h); URL.revokeObjectURL(url);
+      g.drawImage(img, 0, 0, W, H); URL.revokeObjectURL(url);
       let q = 0.82, out = c.toDataURL('image/jpeg', q); while(out.length > 280000 && q > 0.4){ q -= 0.1; out = c.toDataURL('image/jpeg', q); }
       resolve(out);
     };
@@ -5476,16 +5529,18 @@ function bindCostumes(){
     const c = costumeById(costumeViewId); if(!c) return; const n = cosEvents(c).length;
     showConfirmModal(`Delete "${escapeHtml(c.name)}"?${n ? ` It will be removed from ${n} event${n===1?'':'s'}.` : ''}`, ()=>{
       data.costumes = costumes().filter(x=>x.id !== c.id);
-      data.events.forEach(e=>{ if(e.costumeId === c.id) delete e.costumeId; });
+      data.events.forEach(e=>{ if(e.costumeId === c.id) delete e.costumeId; (e.sections||[]).forEach(sc=>{ if(sc && sc.costumeId === c.id) delete sc.costumeId; }); });
       LOOKS.flatMap(([k])=>look(c,k).photos||[]).forEach(k=>{ try{ fsDb.collection('photos').doc(k).delete().catch(()=>{}); }catch(e){} });
       costumeViewId = null; saveData(); render(); showToast('Costume deleted');
     });
   };
   if(q('cos-tag-btn')) q('cos-tag-btn').onclick = ()=>{
-    const ev = data.events.find(e=>e.id === q('cos-tag-ev').value); if(!ev){ showToast('Pick an event first'); return; }
-    ev.costumeId = costumeViewId; saveData(); render(true); showToast('Tagged to ' + ev.title);
+    const [eid, sn] = (q('cos-tag-ev').value || '').split('|'); const ev = data.events.find(e=>e.id === eid); if(!ev){ showToast('Pick an event first'); return; }
+    if(sn){ const sc = (ev.sections||[]).find(x=>x && x.name === sn); if(!sc) return; sc.costumeId = costumeViewId; }
+    else ev.costumeId = costumeViewId;
+    saveData(); render(true); showToast('Tagged to ' + ev.title + (sn ? ' · ' + sn : ''));
   };
-  document.querySelectorAll('[data-untag-event]').forEach(b=>{ b.onclick = (e)=>{ e.stopPropagation(); const ev = data.events.find(x=>x.id === b.dataset.untagEvent); if(ev){ delete ev.costumeId; saveData(); render(true); } }; });
+  document.querySelectorAll('[data-untag-event]').forEach(b=>{ b.onclick = (e)=>{ e.stopPropagation(); const [eid, sn] = b.dataset.untagEvent.split('|'); const ev = data.events.find(x=>x.id === eid); if(ev){ if(sn){ const sc = (ev.sections||[]).find(x=>x && x.name === sn); if(sc) delete sc.costumeId; } else delete ev.costumeId; saveData(); render(true); } }; });
   // form
   const back = ()=>{ costumeEditId = null; costumeDraft = null; render(); };
   if(q('cos-form-back')) q('cos-form-back').onclick = back;
@@ -5676,7 +5731,7 @@ function renderEvents(){
         <div class="song-head" data-toggle-event="${ev.id}">
           <div style="min-width:0;">
             <div class="song-title">${idx+1}. ${ev.title} <span class="tag ${tagClass(ev.type)}" style="margin-left:4px;">${ev.type}</span></div>
-            <div class="song-cat">${fmtDate(ev.date)}${ev.time ? ' · ' + ev.time : ''}${ev.venue ? ' · ' + ev.venue : ''} · <span style="color:${info.color};font-weight:700;">${info.label}</span>${ev.costumeId && costumeById(ev.costumeId) ? ` · <span class="ev-cos-chip">👔 ${escapeHtml(costumeById(ev.costumeId).name)}</span>` : ''}</div>
+            <div class="song-cat">${fmtDate(ev.date)}${ev.time ? ' · ' + ev.time : ''}${ev.venue ? ' · ' + ev.venue : ''} · <span style="color:${info.color};font-weight:700;">${info.label}</span>${slotsOf(ev).length ? ` · <span class="ev-cos-chip">👔 ${slotsOf(ev).length > 1 ? slotsOf(ev).map(x=>escapeHtml(x.sec ? x.sec.name : 'All day')).join(' / ') : escapeHtml(costumeById(slotsOf(ev)[0].cid).name)}</span>` : ''}</div>
           </div>
           <svg class="song-chevron" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
         </div>
