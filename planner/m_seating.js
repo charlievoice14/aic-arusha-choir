@@ -49,8 +49,10 @@
     const unseated = (leg.travelers || []).filter(m => !seated.has(m));
     return { cap, used, vehicles: vs.length, unseated, seated };
   };
-  const memName = (id) => (St.get('members', id) || {}).name || '(removed member)';
-  const memSec = (id) => ((St.get('members', id) || {}).sections || [])[0] || '';
+  let curGuests = [];   // guests of the leg open in the editor (may include unsaved ones)
+  const guest = (id) => curGuests.find(g => g.id === id) || L.guestOf(id);
+  const memName = (id) => L.isGuest(id) ? ((guest(id) || {}).name || 'Guest') : ((St.get('members', id) || {}).name || '(removed member)');
+  const memSec = (id) => L.isGuest(id) ? 'Guest' : (((St.get('members', id) || {}).sections || [])[0] || '');
   const short = (nm) => { const p = String(nm).replace(/\(.*?\)/g, '').trim().split(/\s+/); return p.length > 1 ? p[0] + ' ' + p[p.length - 1][0] + '.' : p[0]; };
 
   // ---------- editor ----------
@@ -58,14 +60,15 @@
     open(legId) {
       const leg0 = St.get('travel', legId); if (!leg0) return;
       const can = A.Auth.can('travel');
-      const draft = JSON.parse(JSON.stringify({ vehicles: leg0.vehicles || [], travelers: leg0.travelers || [] }));
+      const draft = JSON.parse(JSON.stringify({ vehicles: leg0.vehicles || [], travelers: leg0.travelers || [], guests: leg0.guests || [] }));
+      curGuests = draft.guests;
       let vi = 0, sel = null, dirty = false, q = '';
       const ev = St.get('events', leg0.eventId) || {};
       const body = document.createElement('div');
       const m = UI.modal({ title: `Seating plan · ${leg0.dir === 'return' ? 'Return' : leg0.dir === 'other' ? 'Other leg' : 'Outbound'} ${leg0.from || '?'} → ${leg0.to || '?'}`, wide: true, body, buttons: [
         { label: 'Close', onClick: async () => { if (dirty && !(await UI.confirm('You have unsaved seat changes. Close without saving?', { ok: 'Close without saving', danger: true }))) return false; } },
         { label: 'Seating plan PDF', onClick: async () => { if (dirty) { UI.toast('Save your changes first so the PDF matches.', true); return false; } A.state.pdf = { type: 'seating', legId, eventId: leg0.eventId, period: { kind: 'year', year: +((leg0.departDate || ev.startDate || '2027').slice(0, 4)) }, cover: false }; setTimeout(() => A.go('pdf'), 30); } },
-        ...(can ? [{ label: 'Save seating', cls: 'pri', close: false, onClick: async () => { await St.patch('travel', legId, { vehicles: draft.vehicles, travelers: draft.travelers }, { summary: 'Seating ' + (leg0.from || '') + '→' + (leg0.to || '') }); dirty = false; UI.toast('Seating saved'); paint(); return false; } }] : []),
+        ...(can ? [{ label: 'Save seating', cls: 'pri', close: false, onClick: async () => { await St.patch('travel', legId, { vehicles: draft.vehicles, travelers: draft.travelers, guests: draft.guests.filter(g => draft.travelers.includes(g.id)) }, { summary: 'Seating ' + (leg0.from || '') + '→' + (leg0.to || '') }); dirty = false; UI.toast('Seating saved'); paint(); return false; } }] : []),
       ] });
       const change = () => { dirty = true; paint(); };
       const seatedWhere = (mid) => { for (let i = 0; i < draft.vehicles.length; i++) { const v = draft.vehicles[i]; for (const [s, x] of Object.entries(v.seats || {})) if (x === mid) return { vi: i, seat: s }; } return null; };
@@ -104,7 +107,8 @@
               <h3 style="margin:8px 0 6px">Travellers without a seat (${stats.unseated.length})</h3>
               <input type="search" id="seQ" placeholder="Find traveller" value="${esc(q)}" style="margin-bottom:6px">
               <div class="pool">${pool.map(id => `<button class="pchip ${sel && sel.mid === id && !sel.seat ? 'sel' : ''}" draggable="${can}" data-mid="${id}" style="--c:${esc(L.sectionColor(memSec(id)))}">${esc(memName(id))}<span>${esc(memSec(id))}</span></button>`).join('') || `<span class="small muted">${draft.travelers.length ? 'Everyone has a seat.' : 'No travellers on this leg yet.'}</span>`}</div>
-              ${can ? `<div class="row" style="margin-top:8px"><select id="seAddM" style="flex:1;min-width:160px"><option value="">+ Add traveller…</option>${UI.opt.members().filter(([id]) => !draft.travelers.includes(id)).map(([id, n]) => `<option value="${id}">${esc(n)}</option>`).join('')}</select><button class="btn sm" id="seAll">Add all active members</button></div>` : ''}
+              ${can ? `<div class="row" style="margin-top:8px"><select id="seAddM" style="flex:1;min-width:160px"><option value="">+ Add traveller…</option>${UI.opt.members().filter(([id]) => !draft.travelers.includes(id)).map(([id, n]) => `<option value="${id}">${esc(n)}</option>`).join('')}</select><button class="btn sm" id="seAll">Add all active members</button></div>
+              <div class="row" style="margin-top:6px"><input type="text" id="seGuest" placeholder="+ Add someone not in the system (name)" style="flex:1;min-width:160px"><button class="btn sm" id="seGuestAdd">Add guest</button></div>` : ''}
               ${can ? `<details style="margin-top:14px"><summary class="small" style="cursor:pointer;font-weight:700">Vehicle details & layout</summary><div class="form" style="margin-top:10px">
                 <label class="f"><span>Name</span><input type="text" id="vLabel" value="${esc(v.label || '')}"></label>
                 <label class="f"><span>Vehicle type</span><select id="vType">${L.VEHICLES.map(t => `<option value="${t[0]}" ${v.type === t[0] ? 'selected' : ''}>${esc(t[1])}</option>`).join('')}</select></label>
@@ -125,6 +129,9 @@
         on('#seUnseat', 'onclick', () => { delete draft.vehicles[sel.vi].seats[sel.seat]; sel = null; change(); });
         on('#seQ', 'oninput', U.debounce((e) => { q = e.target.value; paint(); const i = body.querySelector('#seQ'); i.focus(); i.setSelectionRange(q.length, q.length); }, 200));
         on('#seAddM', 'onchange', (e) => { if (e.target.value) { draft.travelers.push(e.target.value); change(); } });
+        const addGuest = () => { const i = body.querySelector('#seGuest'); const nm = (i && i.value || '').trim().replace(/\s+/g, ' '); if (!nm) { if (i) i.focus(); return; } const g = { id: U.uid('gst_'), name: nm }; draft.guests.push(g); draft.travelers.push(g.id); change(); };
+        on('#seGuestAdd', 'onclick', addGuest);
+        on('#seGuest', 'onkeydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addGuest(); } });
         on('#seAll', 'onclick', () => { draft.travelers = U.uniq([...draft.travelers, ...UI.opt.members().map(x => x[0])]); change(); });
         on('#seClear', 'onclick', () => { v.seats = {}; sel = null; change(); });
         on('#seAuto', 'onclick', () => {

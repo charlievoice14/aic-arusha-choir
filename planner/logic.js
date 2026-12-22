@@ -424,7 +424,10 @@
     return `EV-${y}-${String(max + 1).padStart(3, '0')}`;
   };
   L.taskOverdue = (t, today = U.today()) => t.due && t.due < today && !['completed', 'cancelled'].includes(t.status);
-  L.memberName = (id) => (St.get('members', id) || {}).name || '—';
+  /* Guests: travellers who are not choir members, kept on each travel leg as { id: 'gst_…', name, phone } */
+  L.isGuest = (id) => typeof id === 'string' && id.startsWith('gst_');
+  L.guestOf = (id) => { if (!L.isGuest(id)) return null; for (const t of St.all('travel')) { const g = (t.guests || []).find(x => x.id === id); if (g) return g; } return null; };
+  L.memberName = (id) => L.isGuest(id) ? ((L.guestOf(id) || {}).name || 'Guest') : ((St.get('members', id) || {}).name || '—');
   L.deptName = (id) => (St.get('departments', id) || {}).name || '—';
   L.songTitle = (id) => (St.get('songs', id) || {}).title || '(removed song)';
   L.linkLabel = (t) => {
@@ -479,7 +482,7 @@
   const DEF_CAT = { Concert: '#6c6cf0', 'Worship service': '#14a89b', Recording: '#d1438f', Wedding: '#e3a07f', Outreach: '#e0713a', Conference: '#3a9be0', Retreat: '#7fa58f', Workshop: '#e3b04b', Rehearsal: '#2fb36a', Other: '#8a9399' };
   L.catColor = (cat) => ((St.cfg().categoryColors || {})[cat]) || DEF_CAT[cat] || L.autoColor(cat);
   const DEF_SEC = { Soprano: '#d1438f', Alto: '#e3a07f', Tenor: '#3a9be0', Bass: '#6c6cf0' };
-  L.sectionColor = (s) => ((St.cfg().sectionColors || {})[s]) || DEF_SEC[s] || L.autoColor(s);
+  L.sectionColor = (s) => ((St.cfg().sectionColors || {})[s]) || DEF_SEC[s] || (s === 'Guest' ? '#8a94a6' : L.autoColor(s));
   L.deptColor = (id) => { const d = St.get('departments', id); return (d && d.color) || (id ? L.autoColor(id) : '#8a9399'); };
   L.planColor = (id) => { const p = St.get('plans', id); if (!p) return '#2fb36a'; if (p.color) return p.color; const e = p.eventId && St.get('events', p.eventId); return e ? L.catColor(e.category) : '#2fb36a'; };
   L.colColor = (id) => { const c = St.get('collections', id); return (c && c.color) || L.autoColor(id); };

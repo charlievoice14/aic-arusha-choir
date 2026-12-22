@@ -204,7 +204,7 @@
         const t = St.get('travel', o.legId); const e = St.get('events', t.eventId) || {}; const stx = L.legSeatStats(t);
         const dir = t.dir === 'return' ? 'Return' : t.dir === 'other' ? 'Travel' : 'Outbound';
         M.title = 'Seating plan: ' + (e.title || 'Travel'); M.subtitle = `${dir} · ${t.from || '?'} → ${t.to || '?'} · ${U.fmtD(t.departDate)} ${t.departTime || ''}`; M.landscape = o.orient === 'landscape';
-        const nm = (id) => (St.get('members', id) || {}).name || '(removed member)'; const sec = (id) => ((St.get('members', id) || {}).sections || [])[0] || '';
+        const nm = (id) => L.isGuest(id) ? L.memberName(id) : ((St.get('members', id) || {}).name || '(removed member)'); const sec = (id) => L.isGuest(id) ? 'Guest' : (((St.get('members', id) || {}).sections || [])[0] || '');
         B.push({ stats: [['Travellers', (t.travelers || []).length, '#6c6cf0'], ['Vehicles', stx.vehicles, '#14a89b'], ['Seats', stx.cap, '#e3b04b'], ['Seated', stx.used, '#C9922E'], ['Without seat', stx.unseated.length, stx.unseated.length ? '#e0566b' : '#C9922E']] });
         B.push({ kv: [['Event', `${e.title || '-'}${e.code ? ' (' + e.code + ')' : ''}`], ['Leg', `${dir}: ${t.from || '?'} → ${t.to || '?'}`], ['Departure (EAT)', `${U.fmtD(t.departDate)} ${t.departTime || '(time missing)'}`], ['Arrival (EAT)', t.arriveDate ? `${U.fmtD(t.arriveDate)} ${t.arriveTime || ''}` : '-'], ['Travel type', t.mode || '-'], ['Provider', t.provider || '-'], ['Booking reference', t.booking || '(none entered)'], ['Arrangement', t.confirmed ? 'Confirmed with provider' : 'UNCONFIRMED'], ['Coordinator', L.memberName(t.coordinatorId)]] });
         if (!(t.vehicles || []).length) B.push({ p: 'No vehicles or seats have been set up for this leg yet.' });

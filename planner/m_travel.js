@@ -13,7 +13,8 @@
     { k: 'booking', label: 'Booking reference (as issued by the provider)', hint: 'Leave empty until you have a real reference.' },
     { k: 'confirmed', label: 'Arrangement confirmed with provider', type: 'checkbox' },
     { k: 'coordinatorId', label: 'Responsible coordinator', type: 'select', options: UI.opt.members() },
-    { k: 'travelers', label: 'Travellers', type: 'multi', options: UI.opt.members() },
+    { k: 'travelers', label: 'Travellers (choir members)', type: 'multi', options: UI.opt.members() },
+    { k: 'guestsText', label: 'Other travellers (not in the system)', type: 'textarea', full: true, hint: 'One person per line. Add a phone number after a comma if you like, e.g. Pastor John Mollel, 0754 123 456' },
     { k: 'accommodation', label: 'Accommodation', type: 'textarea' }, { k: 'equipment', label: 'Equipment to transport', type: 'textarea' },
     ...(A.Auth.has('finance') || St.mode === 'local' ? [{ k: 'cost', label: 'Cost (' + (St.cfg().currency || 'TZS') + ')', type: 'number', min: 0 }] : []),
     { k: 'notes', label: 'Notes', type: 'textarea', full: true },
@@ -34,7 +35,7 @@
           { label: 'Leg', f: t => `<b>${t.dir === 'return' ? 'Return' : t.dir === 'other' ? 'Other' : 'Outbound'}</b>` }, { label: 'Route', f: t => `${esc(t.from || '?')} → ${esc(t.to || '?')}` },
           { label: 'Departs', f: t => `${U.fmtD(t.departDate)} <span class="mono">${esc(t.departTime || '--:--')}</span>` }, { label: 'Arrives', f: t => t.arriveDate ? `${U.fmtD(t.arriveDate)} <span class="mono">${esc(t.arriveTime || '--:--')}</span>` : '—' },
           { label: 'Travel type / provider', f: t => esc([t.mode, t.provider].filter(Boolean).join(' · ') || '—') }, { label: 'Booking', f: t => t.booking ? `<span class="mono">${esc(t.booking)}</span>` : '<span class="muted">none</span>' },
-          { label: 'Travellers', n: 1, f: t => (t.travelers || []).length }, { label: 'Seating', f: t => { const x = L.legSeatStats(t); return `<button class="btn sm" data-seat="${t.id}">${x.vehicles ? `${x.used}/${x.cap} seats` : 'Plan seats'}</button>${x.vehicles && x.unseated.length ? ` <span class="pill warn">${x.unseated.length} unseated</span>` : ''}`; } }, { label: 'Status', f: t => (t.confirmed ? '<span class="pill ok">Confirmed</span>' : '<span class="pill warn">Unconfirmed</span>') + L.legFlags(t).filter(x => x !== 'Unconfirmed').map(x => ` <span class="pill bad">${esc(x)}</span>`).join('') },
+          { label: 'Travellers', n: 1, f: t => { const g = (t.travelers || []).filter(L.isGuest).length; return (t.travelers || []).length + (g ? ` <span class="small muted">(${g} guest${g === 1 ? '' : 's'})</span>` : ''); } }, { label: 'Seating', f: t => { const x = L.legSeatStats(t); return `<button class="btn sm" data-seat="${t.id}">${x.vehicles ? `${x.used}/${x.cap} seats` : 'Plan seats'}</button>${x.vehicles && x.unseated.length ? ` <span class="pill warn">${x.unseated.length} unseated</span>` : ''}`; } }, { label: 'Status', f: t => (t.confirmed ? '<span class="pill ok">Confirmed</span>' : '<span class="pill warn">Unconfirmed</span>') + L.legFlags(t).filter(x => x !== 'Unconfirmed').map(x => ` <span class="pill bad">${esc(x)}</span>`).join('') },
         ], ls, { click: 1 })}</div>`; }).join('') : '<div class="empty">No travel legs. Add outbound and return legs for events away from your home venue.</div>'}`;
       UI.bindFilters(root, f, { trE: 'event', trF: 'flag' }, A.render);
       UI.bindRows(root, id => M.edit(St.get('travel', id)));
@@ -44,11 +45,28 @@
     },
     edit(rec) {
       rec = Object.assign({ dir: 'outbound', confirmed: false, travelers: [] }, rec || {});
+      const oldGuests = (rec.guests || []).filter(g => (rec.travelers || []).includes(g.id));
+      rec = Object.assign({}, rec, { guestsText: oldGuests.map(g => g.name + (g.phone ? ', ' + g.phone : '')).join('\n') });
       const ev = rec.eventId && St.get('events', rec.eventId);
       if (!rec.id && ev) { if (!rec.departDate) rec.departDate = rec.dir === 'return' ? (ev.endDate || ev.startDate) : ev.startDate; if (!rec.to && rec.dir === 'outbound') rec.to = ev.venue || ''; }
       UI.edit({ title: rec.id ? 'Travel leg' : 'Add travel leg', fields: fields(), rec, canEdit: canT(), wide: true, extra: rec.id ? [{ label: 'Seating plan', onClick: () => setTimeout(() => A.Seating.open(rec.id), 50) }] : [],
         validate: v => { const e = []; if (v.arriveDate && v.arriveDate < v.departDate) e.push('Arrival is before departure.'); if (v.arriveDate === v.departDate && v.arriveTime && v.departTime && v.arriveTime < v.departTime) e.push('Arrival time is before departure time.'); return e; },
-        onSave: v => St.put('travel', Object.assign({}, rec, v), { summary: `${v.dir} ${v.from}→${v.to}` }), deleteFn: rec.id ? () => St.del('travel', rec.id) : null });
+        onSave: v => {
+          // turn the typed lines into guests; someone already on the list keeps their id, so their seat stays
+          const pool = oldGuests.slice(), guests = [];
+          String(v.guestsText || '').split('\n').map(x => x.trim()).filter(Boolean).forEach(line => {
+            const [name, ...rest] = line.split(','); const nm = name.trim().replace(/\s+/g, ' '); if (!nm) return;
+            const i = pool.findIndex(g => g.name.toLowerCase() === nm.toLowerCase()); const prev = i >= 0 ? pool.splice(i, 1)[0] : null;
+            guests.push(Object.assign({ id: prev ? prev.id : U.uid('gst_'), name: nm }, rest.join(',').trim() ? { phone: rest.join(',').trim() } : {}));
+          });
+          const members = (v.travelers || []).filter(id => !L.isGuest(id));
+          const out = Object.assign({}, rec, v, { travelers: [...members, ...guests.map(g => g.id)], guests });
+          delete out.guestsText;
+          out.vehicles = JSON.parse(JSON.stringify(out.vehicles || []));
+          // anyone removed from the list also loses their seat
+          (out.vehicles || []).forEach(vh => Object.keys(vh.seats || {}).forEach(s => { if (!out.travelers.includes(vh.seats[s])) delete vh.seats[s]; }));
+          return St.put('travel', out, { summary: `${v.dir} ${v.from}→${v.to}` });
+        }, deleteFn: rec.id ? () => St.del('travel', rec.id) : null });
     },
   };
 })(window.App);
