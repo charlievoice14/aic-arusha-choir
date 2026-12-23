@@ -83,6 +83,32 @@
   const memSec = (id) => L.isGuest(id) ? 'Guest' : (((St.get('members', id) || {}).sections || [])[0] || '');
   const short = (nm) => { const p = String(nm).replace(/\(.*?\)/g, '').trim().split(/\s+/); return p.length > 1 ? p[0] + ' ' + p[p.length - 1][0] + '.' : p[0]; };
 
+  /* ---------- share seats with the choir app ----------
+     Each saved travel leg is copied into choir/data → travelSeats.<legId>, keyed by the member's id in the choir app,
+     so a member sees their own seat on the app's Home screen and gets a notification when it is set or changed. */
+  A.publishTravel = async (legId) => {
+    const CL = window.ChoirLink; const fs = CL && CL.fs; if (!fs || St.mode === 'local') return;
+    const FV = window.firebase && firebase.firestore && firebase.firestore.FieldValue;
+    const leg = St.get('travel', legId);
+    try {
+      if (!leg) { if (FV) await fs.doc('choir/data').update({ ['travelSeats.' + legId]: FV.delete() }); return; }
+      const norm = (x) => String(x || '').toLowerCase().replace(/\s+/g, ' ').trim();
+      const appMembers = CL.members || [];
+      const choirIdOf = (pid) => { const m = St.get('members', pid); if (!m) return null; if (m.choirId) return m.choirId; const a = appMembers.find(x => x && norm(x.name) === norm(m.name)); return a ? a.id : null; };
+      const seats = {}, onboard = [];
+      (leg.vehicles || []).forEach((v, i) => { const lay = L.seatLayout(v); Object.entries(v.seats || {}).forEach(([sid, pid]) => {
+        const cid = pid && !L.isGuest(pid) ? choirIdOf(pid) : null; if (!cid) return;
+        const c = lay.grid.flat().find(x => x.t === 'seat' && x.id === sid);
+        seats[cid] = { v: v.label || 'Vehicle ' + (i + 1), vid: v.id || String(i), no: c ? c.no : sid, sid, plate: v.plate || '', driver: v.driver || '' };
+      }); });
+      (leg.travelers || []).forEach(pid => { if (L.isGuest(pid)) return; const cid = choirIdOf(pid); if (cid && !seats[cid]) onboard.push(cid); });
+      const ev = St.get('events', leg.eventId) || {};
+      const payload = { id: leg.id, event: ev.title || '', dir: leg.dir || 'outbound', from: leg.from || '', to: leg.to || '', date: leg.departDate || '', time: leg.departTime || '',
+        arriveDate: leg.arriveDate || '', arriveTime: leg.arriveTime || '', mode: leg.mode || '', seats, onboard, updatedAt: Date.now() };
+      await fs.doc('choir/data').update({ ['travelSeats.' + legId]: payload });
+    } catch (e) { console.warn('publishTravel', e); UI.toast('Saved here, but the members\' app could not be updated: ' + St.errMsg(e), true); }
+  };
+
   // ---------- editor ----------
   A.Seating = {
     open(legId) {
@@ -97,7 +123,7 @@
       const m = UI.modal({ title: `Seating plan · ${leg0.dir === 'return' ? 'Return' : leg0.dir === 'other' ? 'Other leg' : 'Outbound'} ${leg0.from || '?'} → ${leg0.to || '?'}`, wide: true, body, buttons: [
         { label: 'Close', onClick: async () => { if (dirty && !(await UI.confirm('You have unsaved seat changes. Close without saving?', { ok: 'Close without saving', danger: true }))) return false; } },
         { label: 'Seating plan PDF', onClick: async () => { if (dirty) { UI.toast('Save your changes first so the PDF matches.', true); return false; } A.state.pdf = { type: 'seating', legId, eventId: leg0.eventId, period: { kind: 'year', year: +((leg0.departDate || ev.startDate || '2027').slice(0, 4)) }, cover: false }; setTimeout(() => A.go('pdf'), 30); } },
-        ...(can ? [{ label: 'Save seating', cls: 'pri', close: false, onClick: async () => { await St.patch('travel', legId, { vehicles: draft.vehicles, travelers: draft.travelers, guests: draft.guests.filter(g => draft.travelers.includes(g.id)) }, { summary: 'Seating ' + (leg0.from || '') + '→' + (leg0.to || '') }); dirty = false; UI.toast('Seating saved'); paint(); return false; } }] : []),
+        ...(can ? [{ label: 'Save seating', cls: 'pri', close: false, onClick: async () => { await St.patch('travel', legId, { vehicles: draft.vehicles, travelers: draft.travelers, guests: draft.guests.filter(g => draft.travelers.includes(g.id)) }, { summary: 'Seating ' + (leg0.from || '') + '→' + (leg0.to || '') }); A.publishTravel(legId); dirty = false; UI.toast('Seating saved'); paint(); return false; } }] : []),
       ] });
       const change = () => { dirty = true; paint(); };
       const seatedWhere = (mid) => { for (let i = 0; i < draft.vehicles.length; i++) { const v = draft.vehicles[i]; for (const [s, x] of Object.entries(v.seats || {})) if (x === mid) return { vi: i, seat: s }; } return null; };

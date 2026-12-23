@@ -65,8 +65,8 @@
           out.vehicles = JSON.parse(JSON.stringify(out.vehicles || []));
           // anyone removed from the list also loses their seat
           (out.vehicles || []).forEach(vh => Object.keys(vh.seats || {}).forEach(s => { if (!out.travelers.includes(vh.seats[s])) delete vh.seats[s]; }));
-          return St.put('travel', out, { summary: `${v.dir} ${v.from}→${v.to}` });
-        }, deleteFn: rec.id ? () => St.del('travel', rec.id) : null });
+          return St.put('travel', out, { summary: `${v.dir} ${v.from}→${v.to}` }).then(r => { A.publishTravel((r && r.id) || out.id); return r; });
+        }, deleteFn: rec.id ? () => St.del('travel', rec.id).then(r => { A.publishTravel(rec.id); return r; }) : null });
     },
   };
 })(window.App);
