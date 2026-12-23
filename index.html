@@ -296,6 +296,16 @@ input,textarea,select{ font-size:16px !important; }
   .hol-th.on{border-color:#F5C451;box-shadow:0 0 0 2px rgba(245,196,81,.25)}
   .ev-cos-chip{font-weight:600;color:var(--primary)}
 
+  .seat-card{display:flex;gap:16px;align-items:center;margin-top:16px;border-color:color-mix(in srgb,#4FC3F7 40%,var(--border))}
+  .seat-card .seat-no{flex:none;width:86px;height:96px;border-radius:18px;background:linear-gradient(160deg,#4FC3F7,#2F5BD3);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 10px 24px -14px #2F5BD3}
+  .seat-card .seat-no span{font-size:11px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;opacity:.85}
+  .seat-card .seat-no b{font-size:40px;line-height:1;font-weight:800}
+  .seat-card.pending .seat-no{background:var(--card2);color:var(--text-soft);box-shadow:none}
+  .seat-card .seat-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+  .seat-card .seat-info b{font-size:16px}
+  .seat-card .seat-info span{font-size:13px;color:var(--text-soft)}
+  .seat-card .seat-info .seat-veh{color:var(--text);font-weight:600;margin-top:2px}
+
   /* costume photos: always show the whole picture */
   .cos-gallery{max-width:520px;margin-left:auto;margin-right:auto}
   .cos-slides{max-height:none}
@@ -1412,7 +1422,7 @@ function subscribeSharedData(){
   unsubscribeShared = sharedRef.onSnapshot({ includeMetadataChanges:true }, (snap)=>{
     setSyncStatus(snap.metadata.fromCache ? 'offline' : 'live');
     if(snap.metadata.hasPendingWrites) return;
-    if(snap.exists){ applyRemote(snap.data()); pruneRemovedAlerts(); }
+    if(snap.exists){ applyRemote(snap.data()); pruneRemovedAlerts(); setTimeout(checkSeatAlerts, 300); }
   }, (err)=>{ console.error('Live sync error', err); setSyncStatus('offline'); showToast('Live sync stopped — check Firestore rules.'); });
 }
 
@@ -2201,6 +2211,7 @@ function renderHome(){
   if(holidayOn(todayStr())) bannerHtml = holidayHeroHtml(false);
   else if(holidayUpcoming()) bannerHtml = `<div class="card hol-soon">${holTheme(holiday()).icon} <span>Holiday break starts <b>${fmtDayDate(holiday().from)}</b>. Rehearsals and services pause from then${holiday().resume ? ' until ' + fmtDayDate(holiday().resume) : ''}.</span></div>` + bannerHtml;
   setTimeout(maybeHolidayPopup, 700);
+  setTimeout(checkSeatAlerts, 900);
 
   let personalCard = '';
   if(!isAdmin()){
@@ -2282,6 +2293,7 @@ function renderHome(){
     ${pendingHomeBanner()}
     ${pushHintHtml()}
     ${bannerHtml}
+    ${seatCardsHtml()}
     ${homeDressHtml()}
     ${personalCard}
     <h3 class="sec-title">Quick actions</h3>
@@ -3877,7 +3889,7 @@ const BIG_ALERT_KEY = 'choir_big_alerts', ALERT_SOUND_KEY = 'choir_alert_sound';
 function bigAlertsOn(){ return lsGet(BIG_ALERT_KEY) !== 'off'; }
 function alertSoundOn(){ return lsGet(ALERT_SOUND_KEY) !== 'off'; }
 let alertQueue = [];
-const ALERT_KIND = { al_info: ['Information','#4FC3F7'], al_important: ['Important','#F5B942'], al_urgent: ['Urgent','#EF5350'], al_good: ['Good news','#5ED6A6'], al_event: ['Event','#B39DDB'], holiday: ['Season\'s greetings','#F5C451'], ann: ['Announcement','#F5B942'], sched: ['Schedule','#4FC3F7'], change: ['Update','#B39DDB'], song: ['Songs','#5ED6A6'], people: ['Members','#FF9E80'], notice: ['Notice','#EF5350'] };
+const ALERT_KIND = { al_info: ['Information','#4FC3F7'], al_important: ['Important','#F5B942'], al_urgent: ['Urgent','#EF5350'], al_good: ['Good news','#5ED6A6'], al_event: ['Event','#B39DDB'], holiday: ['Season\'s greetings','#F5C451'], travel: ['Travel','#4FC3F7'], ann: ['Announcement','#F5B942'], sched: ['Schedule','#4FC3F7'], change: ['Update','#B39DDB'], song: ['Songs','#5ED6A6'], people: ['Members','#FF9E80'], notice: ['Notice','#EF5350'] };
 function alertChime(){
   if(!alertSoundOn()) return;
   try{
@@ -3907,7 +3919,7 @@ function showNextAlert(first){
   const icon = m ? m[1] : '🔔', title = m ? m[2] : n.title;
   const [label, color] = ALERT_KIND[n.kind] || ['Update','#F5B942'];
   const left = alertQueue.length;
-  const el = document.createElement('div'); el.id = 'big-alert'; el.className = 'big-alert' + (n.kind && (n.kind.startsWith('al_') || n.kind === 'holiday') ? ' ba-big' : '');
+  const el = document.createElement('div'); el.id = 'big-alert'; el.className = 'big-alert' + (n.kind && (n.kind.startsWith('al_') || n.kind === 'holiday' || n.kind === 'travel') ? ' ba-big' : '');
   el.innerHTML = `<div class="ba-backdrop"></div>
     <div class="ba-card" role="alertdialog" aria-modal="true" aria-labelledby="ba-title" style="--ba:${color}">
       ${n.preview ? `<div class="ba-preview">✓ ${escapeHtml(n.preview)}</div>` : ''}
@@ -5285,6 +5297,50 @@ function plannerResultHtml(eventId, songsToCover, sessionsPerSong){
     </div>
     <p class="desc" style="margin:0;">${verdict}</p>
   `;
+}
+
+
+/* ---------- Travel seats (sent from the AAC Planner into choir/data → travelSeats) ---------- */
+const SEAT_SEEN_KEY = 'choir_seat_seen';
+function myTrips(){
+  if(!loggedInMember) return [];
+  const me = loggedInMember.id, t = todayStr();
+  return Object.values(data.travelSeats || {}).filter(p=>p && (p.seats && p.seats[me] || (p.onboard || []).includes(me)) && ((p.arriveDate || p.date || '') >= t))
+    .sort((a,b)=>((a.date||'') + (a.time||'')).localeCompare((b.date||'') + (b.time||'')));
+}
+function tripDirLabel(p){ return p.dir === 'return' ? 'Return' : p.dir === 'other' ? 'Travel' : 'Outbound'; }
+function seatCardsHtml(){
+  const me = loggedInMember && loggedInMember.id;
+  return myTrips().filter(p=>!p.date || daysUntil(p.date) <= 21).map(p=>{
+    const st = p.seats && p.seats[me];
+    const when = p.date ? (daysUntil(p.date) <= 0 ? 'Today' : daysUntil(p.date) === 1 ? 'Tomorrow' : 'In ' + daysUntil(p.date) + ' days') : '';
+    return `<div class="card seat-card${st ? '' : ' pending'}">
+      <div class="seat-no"><span>Seat</span><b>${st ? escapeHtml(String(st.no)) : '–'}</b></div>
+      <div class="seat-info">
+        <div class="cos-eyebrow">🚌 Your seat${when ? ' · ' + when : ''}</div>
+        <b>${escapeHtml(p.event || 'Choir trip')}</b>
+        <span>${tripDirLabel(p)} · ${escapeHtml(p.from || '?')} → ${escapeHtml(p.to || '?')}</span>
+        <span>${p.date ? fmtDayDate(p.date) : ''}${p.time ? ' · departs ' + escapeHtml(p.time) : ''}</span>
+        ${st ? `<span class="seat-veh">${escapeHtml(st.v)}${st.plate ? ' · ' + escapeHtml(st.plate) : ''}${st.driver ? ' · Driver: ' + escapeHtml(st.driver) : ''}</span>` : '<span class="seat-veh">You are on the list — your seat will be assigned soon.</span>'}
+      </div>
+    </div>`;
+  }).join('');
+}
+/* a big pop-up (once per change) when my seat is set or changed */
+function checkSeatAlerts(){
+  if(!loggedInMember) return;
+  const me = loggedInMember.id; let seen = {}; try{ seen = JSON.parse(lsGet(SEAT_SEEN_KEY) || '{}'); }catch(e){}
+  const cards = []; let changed = false;
+  myTrips().forEach(p=>{
+    const st = p.seats && p.seats[me]; if(!st) return;
+    const sig = (st.vid || st.v) + ':' + (st.sid || st.no);
+    if(seen[p.id] === sig) return;
+    const moved = !!seen[p.id]; seen[p.id] = sig; changed = true;
+    cards.push({ id: 'seat:' + p.id + ':' + sig, kind: 'travel', at: p.updatedAt || Date.now(), title: '🚌 ' + (moved ? 'Your seat has changed' : 'Your travel seat'),
+      body: `${p.event ? p.event + '\n' : ''}${tripDirLabel(p)}: ${p.from || '?'} → ${p.to || '?'}${p.date ? '\n' + fmtDayDate(p.date) + (p.time ? ' · departs ' + p.time : '') : ''}\n\n${st.v} · Seat ${st.no}${st.plate ? ' · ' + st.plate : ''}`, tab: 'home' });
+  });
+  if(changed) lsSet(SEAT_SEEN_KEY, JSON.stringify(seen));
+  if(cards.length) queueBigAlerts(cards);
 }
 
 /* ---------------- COSTUMES (what to wear, tagged to event dates) ---------------- */
