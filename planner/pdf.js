@@ -210,12 +210,12 @@
         if (!(t.vehicles || []).length) B.push({ p: 'No vehicles or seats have been set up for this leg yet.' });
         (t.vehicles || []).forEach((v, i) => {
           const lay = L.seatLayout(v); const tpl = L.vehicleTpl(v.type);
-          B.push({ pagebreak: true }, { h: `${v.label || 'Vehicle ' + (i + 1)} · ${tpl[1]}` }, { p: [v.plate ? 'Plate: ' + v.plate : '', v.driver ? 'Driver: ' + v.driver : '', `${lay.seats.filter(s2 => (v.seats || {})[s2]).length} of ${lay.capacity} seats filled`].filter(Boolean).join('   ·   ') });
-          B.push({ seatmap: { cols: lay.cols, driver: v.driver || '', grid: lay.grid.map(r => r.map(c => c.t === 'seat' ? { t: 'seat', no: c.no, name: (v.seats || {})[c.id] ? nm(v.seats[c.id]) : '', color: (v.seats || {})[c.id] ? L.sectionColor(sec(v.seats[c.id])) : '' } : { t: c.t })), legend: U.uniq(Object.values(v.seats || {}).map(sec)).filter(Boolean).map(s2 => [s2, L.sectionColor(s2)]) } });
+          B.push({ pagebreak: true }, { h: `${v.label || 'Vehicle ' + (i + 1)} · ${L.vehicleKind(v)}` }, { p: [v.plate ? 'Plate: ' + v.plate : '', v.driver ? 'Driver: ' + v.driver : '', `${lay.seats.filter(s2 => (v.seats || {})[s2]).length} of ${lay.capacity} seats filled`].filter(Boolean).join('   ·   ') });
+          B.push({ seatmap: { cols: lay.cols, driver: v.driver || '', grid: lay.grid.map(r => r.map(c => c.t === 'seat' ? { t: 'seat', no: c.no, name: (v.seats || {})[c.id] ? nm(v.seats[c.id]) : '', color: (v.seats || {})[c.id] ? L.sectionColor(sec(v.seats[c.id])) : '' } : { t: c.t, label: c.label || '' })), legend: U.uniq(Object.values(v.seats || {}).map(sec)).filter(Boolean).map(s2 => [s2, L.sectionColor(s2)]) } });
           const rows = lay.seats.filter(s2 => (v.seats || {})[s2]).map(s2 => ({ s: s2, m: v.seats[s2] }));
-          B.push({ h: 'Passenger manifest by seat' }, { table: { head: ['Seat', 'Name', 'Section', 'Signature / check-in'], body: rows.map(r => [r.s, nm(r.m), sec(r.m) || '-', '']), colors: rows.map(r => L.sectionColor(sec(r.m))) }, empty: 'No one is seated in this vehicle yet.' });
+          B.push({ h: 'Passenger manifest by seat' }, { table: { head: ['Seat', 'Name', 'Section', 'Signature / check-in'], body: rows.map(r => [L.seatNo(v, r.s), nm(r.m), sec(r.m) || '-', '']), colors: rows.map(r => L.sectionColor(sec(r.m))) }, empty: 'No one is seated in this vehicle yet.' });
         });
-        const all = []; (t.vehicles || []).forEach(v => Object.entries(v.seats || {}).forEach(([s2, m]) => m && all.push([nm(m), sec(m) || '-', v.label || 'Vehicle', s2])));
+        const all = []; (t.vehicles || []).forEach(v => Object.entries(v.seats || {}).forEach(([s2, m]) => m && all.push([nm(m), sec(m) || '-', v.label || 'Vehicle', L.seatNo(v, s2)])));
         B.push({ pagebreak: true }, { h: 'Alphabetical passenger list' }, { table: { head: ['Name', 'Section', 'Vehicle', 'Seat'], body: all.sort((x, y) => x[0].localeCompare(y[0])), colors: all.map(r => L.sectionColor(r[1])) }, empty: 'No seats allocated yet.' });
         if (stx.unseated.length) B.push({ h: 'Travellers without a seat' }, { p: stx.unseated.map(nm).sort().join(', ') });
         break;
@@ -279,7 +279,7 @@
       if (b.legend) html += `<p style="font-size:9px;color:#5A6F8E">Colors follow each event's category, practice plan and department.</p>`;
       if (b.matrix) html += `<table style="border-collapse:separate;border-spacing:2px"><tr><th style="background:none;color:#1A3358">Song</th>${b.matrix.cols.map(c => `<th style="background:${esc(c.color)};text-align:center;font-size:8px">${esc(c.label)}</th>`).join('')}</tr>${b.matrix.rows.map(r => { let n = 0; return `<tr><td style="background:none">${esc(r.label)} <span style="color:#5A6F8E">${r.total}x</span></td>${r.cells.map((on, i) => `<td style="text-align:center;border-radius:4px;background:${on ? esc(b.matrix.cols[i].color) : '#F2F5FA'};color:#fff;font-weight:700">${on ? ++n : ''}</td>`).join('')}</tr>`; }).join('')}</table>`;
       if (b.pagebreak) html += '<hr style="border:0;border-top:1px dashed #CFD8E6;margin:16px 0">';
-      if (b.seatmap) html += `<div style="display:grid;grid-template-columns:repeat(${b.seatmap.cols},minmax(38px,60px));gap:4px;justify-content:center;border:2px solid #E3E9F2;border-radius:20px 20px 10px 10px;padding:12px;width:max-content;margin:6px auto">${b.seatmap.grid.map(r => r.map(c => c.t === 'seat' ? `<div style="border-radius:6px;padding:3px;min-height:30px;font-size:8px;text-align:center;background:${c.name ? 'color-mix(in srgb,' + esc(c.color) + ' 25%,#fff)' : '#F2F5FA'};border:1px solid ${c.name ? esc(c.color) : '#E3E9F2'}"><b>${esc(c.no)}</b><br>${esc(c.name ? c.name.split(' ')[0] : '')}</div>` : c.t === 'driver' ? '<div style="border:1px dashed #5A6F8E;border-radius:50%;font-size:8px;display:grid;place-items:center">Driver</div>' : '<div></div>').join('')).join('')}</div>`;
+      if (b.seatmap) html += `<div style="display:grid;grid-template-columns:repeat(${b.seatmap.cols},minmax(38px,60px));gap:4px;justify-content:center;border:2px solid #E3E9F2;border-radius:20px 20px 10px 10px;padding:12px;width:max-content;margin:6px auto">${b.seatmap.grid.map(r => r.map(c => c.t === 'seat' ? `<div style="border-radius:6px;padding:3px;min-height:30px;font-size:8px;text-align:center;background:${c.name ? 'color-mix(in srgb,' + esc(c.color) + ' 25%,#fff)' : '#F2F5FA'};border:1px solid ${c.name ? esc(c.color) : '#E3E9F2'}"><b>${esc(c.no)}</b><br>${esc(c.name ? c.name.split(' ')[0] : '')}</div>` : c.t === 'driver' ? '<div style="border:1px dashed #5A6F8E;border-radius:50%;font-size:8px;display:grid;place-items:center">Driver</div>' : c.label ? `<div style="border:1px dashed #8a94a6;border-radius:6px;font-size:8px;font-weight:700;display:grid;place-items:center;color:#5A6F8E">${esc(c.label.toUpperCase())}</div>` : '<div></div>').join('')).join('')}</div>`;
       if (b.sheets) html += `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px">${b.sheets.slice(0, 12).map(sh => `<div style="border:1px solid #E3E9F2;border-top:4px solid ${esc(sh.color)};border-radius:8px;padding:6px 8px"><b>${esc(sh.title)}</b><div style="color:#5A6F8E;font-size:9px">${esc(sh.sub)}</div>${sh.rows.map(r => `<div style="display:flex;gap:6px;font-size:9px"><span style="color:#5A6F8E;min-width:62px">${esc(r[0])}</span><span style="${r[2] === 'song' ? 'font-weight:700' : ''}">${esc(r[1])}</span></div>`).join('')}</div>`).join('')}</div>`;
       if (b.cal) {
         const { y, m, days } = b.cal; const first = U.ymd(y, m, 1); const lead = (U.dow(first) + 6) % 7; const n = U.daysInMonth(y, m);
@@ -427,8 +427,17 @@
     doc.setDrawColor(...LINE); doc.setLineWidth(1.4); doc.roundedRect(bx - 14, y, tw + 28, th + 40, 22, 22, 'S');
     F('b', 7.5, MUTED); doc.text('FRONT', bx + tw / 2, y + 14, { align: 'center' });
     y += 24;
+    const FX = { door: [90, 169, 230], wc: [167, 139, 250], steps: [227, 176, 75], lug: [138, 148, 166] };
     sm.grid.forEach((row, r) => row.forEach((c, k) => {
       const cx = bx + k * (cw + gap), cy = y + r * (ch + gap);
+      if (FX[c.t]) {
+        if (k > 0 && row[k - 1].t === c.t) return;   // drawn as part of the block that starts to its left
+        let n = 1; while (k + n < row.length && row[k + n].t === c.t) n++;
+        const bw = n * cw + (n - 1) * gap, col = FX[c.t];
+        doc.setDrawColor(...col); doc.setFillColor(...L.tint('#' + col.map(x => x.toString(16).padStart(2, '0')).join(''), .14)); doc.setLineWidth(.8); doc.setLineDashPattern([2.5, 2], 0); doc.roundedRect(cx, cy, bw, ch, 5, 5, 'FD'); doc.setLineDashPattern([], 0);
+        F('b', 6.8, col); doc.text(clean(String(c.label || '').toUpperCase()), cx + bw / 2, cy + ch / 2 + 2.4, { align: 'center' });
+        return;
+      }
       if (c.t === 'driver') { doc.setDrawColor(...MUTED); doc.setLineWidth(.8); doc.setLineDashPattern([2, 2], 0); doc.circle(cx + cw / 2, cy + ch / 2, Math.min(cw, ch) / 2 - 1, 'S'); doc.setLineDashPattern([], 0); F('b', 6.5, MUTED); doc.text('Driver', cx + cw / 2, cy + ch / 2 + 2, { align: 'center' }); return; }
       if (c.t !== 'seat') return;
       if (c.name) { doc.setFillColor(...L.tint(c.color || '#C9922E', .25)); doc.setDrawColor(...hex(c.color || '#C9922E')); } else { doc.setFillColor(...SOFT); doc.setDrawColor(...LINE); }
