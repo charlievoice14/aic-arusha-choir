@@ -382,11 +382,27 @@ input[type=checkbox]{accent-color:var(--royal);width:16px;height:16px}
 .seat.sel{outline:3px solid var(--royal);outline-offset:1px} .seat.drop{background:var(--royal-soft);transform:scale(1.06)}
 .sdrv{min-height:52px;border-radius:50%;border:2px dashed var(--line-2);display:grid;place-items:center;text-align:center;font-size:.66rem;font-weight:800;color:var(--muted)}
 .sdrv span{font-weight:500}
+.sfx{min-height:52px;border-radius:10px;border:1px dashed var(--line-2);background:color-mix(in srgb,var(--surface-2) 60%,transparent);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:inherit;font-size:.62rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.sfx i{font-style:normal;font-size:1.05rem;letter-spacing:0}
+.sfx.fx-door{border-color:#5aa9e6;color:#5aa9e6;background:color-mix(in srgb,#5aa9e6 12%,transparent)}
+.sfx.fx-wc{border-color:#a78bfa;color:#a78bfa;background:color-mix(in srgb,#a78bfa 14%,transparent)}
+.sfx.fx-steps{border-color:#e3b04b;color:#e3b04b}
+.sfx.fx-lug{border-color:#8a94a6;color:#8a94a6}
+.seatmap.designing{outline:2px dashed var(--royal);outline-offset:4px}
+.seatmap .dz{cursor:pointer;font:inherit}
+.seatmap .sg.empty{border:1px dashed color-mix(in srgb,var(--line-2) 70%,transparent);border-radius:10px;background:transparent;color:var(--muted);opacity:.45;font-size:1rem}
+.seatmap .sg.empty:hover{opacity:1;border-color:var(--royal);color:var(--royal)}
+.seatmap .dz.mv{outline:3px solid var(--royal);outline-offset:1px;transform:scale(1.05)}
+.dbar{display:flex;flex-direction:column;gap:8px;margin:8px 0 4px}
+.dtools{display:flex;flex-wrap:wrap;gap:6px}
+.dtool{display:flex;align-items:center;gap:5px;border:1px solid var(--line-2);background:var(--surface-2);color:var(--fg);border-radius:10px;padding:6px 10px;font:inherit;font-size:.78rem;font-weight:700;cursor:pointer}
+.dtool i{font-style:normal}
+.dtool.on{background:var(--royal);border-color:var(--royal);color:#fff}
 .pool{display:flex;flex-wrap:wrap;gap:6px;max-height:260px;overflow:auto;padding:2px}
 .pchip{display:inline-flex;flex-direction:column;align-items:flex-start;border-radius:10px;border:1px solid color-mix(in srgb,var(--c) 50%,transparent);border-left:4px solid var(--c);background:var(--surface-2);padding:5px 9px;font:inherit;font-size:.8rem;font-weight:600;color:var(--fg);cursor:grab}
 .pchip span{font-size:.66rem;color:var(--muted);font-weight:500}
 .pchip.sel{outline:3px solid var(--royal)}
-@media (max-width:640px){.seatmap{grid-template-columns:repeat(var(--cols),minmax(40px,52px));gap:4px;padding:8px}.seat,.seatmap .sg,.sdrv{min-height:44px}.seat span{font-size:.58rem}}
+@media (max-width:640px){.seatmap{grid-template-columns:repeat(var(--cols),minmax(40px,52px));gap:4px;padding:8px}.seat,.seatmap .sg,.sdrv,.sfx{min-height:44px}.seat span{font-size:.58rem}}
 button.dcard{display:block;width:100%;text-align:left;cursor:pointer;font:inherit;color:var(--fg);border-top:4px solid var(--c)}
 button.dcard:hover{transform:translateY(-3px);border-color:var(--c)}
 .dhead{border-left:6px solid var(--c);background:linear-gradient(90deg,color-mix(in srgb,var(--c) 14%,transparent),transparent 60%),var(--glass)}
@@ -653,33 +669,33 @@ document.addEventListener('touchmove',function(e){if(e.touches&&e.touches.length
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="planner/bridge.js?v=33"></script>
-<script src="planner/seed.js?v=33"></script>
+<script src="planner/bridge.js?v=34"></script>
+<script src="planner/seed.js?v=34"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="planner/core.js?v=33"></script>
-<script src="planner/logic.js?v=33"></script>
-<script src="planner/ui.js?v=33"></script>
-<script src="planner/charts.js?v=33"></script>
-<script src="planner/m_dash.js?v=33"></script>
-<script src="planner/m_plan.js?v=33"></script>
-<script src="planner/m_events.js?v=33"></script>
-<script src="planner/m_cal.js?v=33"></script>
-<script src="planner/m_practice.js?v=33"></script>
-<script src="planner/m_schedule.js?v=33"></script>
-<script src="planner/m_songs.js?v=33"></script>
-<script src="planner/m_tasks.js?v=33"></script>
-<script src="planner/m_people.js?v=33"></script>
-<script src="planner/m_travel.js?v=33"></script>
-<script src="planner/m_seating.js?v=33"></script>
-<script src="planner/m_dept.js?v=33"></script>
-<script src="planner/m_finance.js?v=33"></script>
-<script src="planner/ai.js?v=33"></script>
-<script src="planner/pdf.js?v=33"></script>
-<script src="planner/m_reports.js?v=33"></script>
-<script src="planner/m_admin.js?v=33"></script>
-<script src="planner/boot.js?v=33"></script>
-<script src="js/pull-refresh.js?v=33"></script>
+<script src="planner/core.js?v=34"></script>
+<script src="planner/logic.js?v=34"></script>
+<script src="planner/ui.js?v=34"></script>
+<script src="planner/charts.js?v=34"></script>
+<script src="planner/m_dash.js?v=34"></script>
+<script src="planner/m_plan.js?v=34"></script>
+<script src="planner/m_events.js?v=34"></script>
+<script src="planner/m_cal.js?v=34"></script>
+<script src="planner/m_practice.js?v=34"></script>
+<script src="planner/m_schedule.js?v=34"></script>
+<script src="planner/m_songs.js?v=34"></script>
+<script src="planner/m_tasks.js?v=34"></script>
+<script src="planner/m_people.js?v=34"></script>
+<script src="planner/m_travel.js?v=34"></script>
+<script src="planner/m_seating.js?v=34"></script>
+<script src="planner/m_dept.js?v=34"></script>
+<script src="planner/m_finance.js?v=34"></script>
+<script src="planner/ai.js?v=34"></script>
+<script src="planner/pdf.js?v=34"></script>
+<script src="planner/m_reports.js?v=34"></script>
+<script src="planner/m_admin.js?v=34"></script>
+<script src="planner/boot.js?v=34"></script>
+<script src="js/pull-refresh.js?v=34"></script>
 </body>
 </html>
