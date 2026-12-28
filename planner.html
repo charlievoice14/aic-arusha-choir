@@ -697,5 +697,39 @@ document.addEventListener('touchmove',function(e){if(e.touches&&e.touches.length
 <script src="planner/m_admin.js?v=35"></script>
 <script src="planner/boot.js?v=35"></script>
 <script src="js/pull-refresh.js?v=35"></script>
+<style id="ui-v2">/* ===== UI v2 — Planner polish layer (same feel as the app) ===== */
+:root{--ease:cubic-bezier(.2,.8,.2,1);--spring:cubic-bezier(.34,1.5,.64,1);--hair:color-mix(in srgb,var(--fg) 9%,transparent);--ring:0 0 0 3px color-mix(in srgb,var(--royal) 50%,transparent)}
+html,body{overflow-x:clip}
+body{-webkit-tap-highlight-color:transparent}
+.card,.kpi,.modal,.chip,td,th,h1,h2,h3,p{overflow-wrap:break-word}
+.card,.kpi{transition:transform .18s var(--ease),box-shadow .24s var(--ease),border-color .24s}
+@media (hover:hover){.kpi:hover{transform:translateY(-2px)}.card:hover{border-color:color-mix(in srgb,var(--royal) 22%,var(--hair))}}
+.btn{transition:transform .14s var(--ease),background .24s,box-shadow .24s,border-color .24s,color .24s;min-height:40px}
+.btn.sm{min-height:34px}
+.btn:active{transform:scale(.96)}
+.btn.pri,.btn.gold{background-image:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,0) 55%)}
+:focus{outline:none}
+:focus-visible{outline:none;box-shadow:var(--ring)!important;border-radius:10px}
+input:focus,select:focus,textarea:focus{outline:none!important;border-color:var(--royal)!important;box-shadow:0 0 0 4px var(--royal-soft)!important}
+input,select,textarea{transition:border-color .24s var(--ease),box-shadow .24s var(--ease)}
+.modal-bg{backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);animation:plFade .22s var(--ease) both}
+.modal{animation:plPop .32s var(--spring) both}
+@keyframes plFade{from{opacity:0}}
+@keyframes plPop{from{opacity:0;transform:translateY(10px) scale(.97)}}
+.toast{animation:plPop .34s var(--spring) both}
+#view>*{animation:plRise .42s var(--ease) both}
+#view>*:nth-child(2){animation-delay:.04s}#view>*:nth-child(3){animation-delay:.08s}#view>*:nth-child(4){animation-delay:.12s}#view>*:nth-child(n+5){animation-delay:.16s}
+@keyframes plRise{from{opacity:0;transform:translateY(10px)}}
+.kpi .v,.num,td.num{font-variant-numeric:tabular-nums}
+::selection{background:color-mix(in srgb,var(--royal) 40%,transparent)}
+input[type=checkbox],input[type=radio]{accent-color:var(--royal)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+/* PDF preview on phones: a wide calendar or table scrolls inside the paper instead of spilling past it */
+.page{overflow-x:auto;max-width:100%}
+.page table{min-width:0}
+/* weekly schedule: long slot names wrap inside narrow day columns */
+.sched .day{min-width:0}
+.sched .slot,.sched .slot b{overflow-wrap:anywhere;min-width:0}
+</style>
 </body>
 </html>
